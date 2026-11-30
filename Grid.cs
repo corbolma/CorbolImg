@@ -404,6 +404,8 @@ After entering a cell this way, also select the cell of the new board that best 
         readonly ComboBox cModel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, cScale = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         readonly Button btEnhance = new Button(), btSave = new Button(), btEnter = new Button(), btSend = new Button(), btMic = new Button();
         readonly ToolTip tips = new ToolTip();
+        // ricerca su internet attiva: pallino verde accanto a "Assistente"
+        readonly PictureBox webDot = new PictureBox { SizeMode = PictureBoxSizeMode.CenterImage, Visible = false, BackColor = Color.Transparent };
         readonly LinkLabel lnkSettings = new LinkLabel(), lnkHelp = new LinkLabel();
         readonly RichTextBox log = new RichTextBox();
         readonly TextBox input = new TextBox();
@@ -555,7 +557,8 @@ After entering a cell this way, also select the cell of the new board that best 
             btMic.Click += delegate { Dictate(); };
 
             side.Controls.AddRange(new Control[] { lCell, preview, lPreview, lModel, cModel, lScale, cScale, btEnhance, btSave, btEnter,
-                                                   lAi, lnkHelp, lnkSettings, lProvider, log, input, btMic, btSend });
+                                                   lAi, webDot, lnkHelp, lnkSettings, lProvider, log, input, btMic, btSend });
+            webDot.BringToFront();   // sopra l'etichetta "Assistente", che lo coprirebbe
             side.Resize += delegate { LayoutSide(); };
         }
 
@@ -592,6 +595,7 @@ After entering a cell this way, also select the cell of the new board that best 
             btEnhance.SetBounds(x, y, w, S(32)); y += S(36);
             btSave.SetBounds(x, y, half, S(30)); btEnter.SetBounds(x + half + S(8), y, half, S(30)); y += S(44);
             lAi.SetBounds(x, y, w - S(180), S(24));
+            webDot.SetBounds(x + TextRenderer.MeasureText(lAi.Text, lAi.Font).Width, y, S(14), S(24));
             lnkHelp.SetBounds(x + w - S(180), y + S(4), S(90), S(18)); lnkHelp.TextAlign = ContentAlignment.TopRight;
             lnkSettings.SetBounds(x + w - S(90), y + S(4), S(90), S(18)); lnkSettings.TextAlign = ContentAlignment.TopRight;
             y += S(24);
@@ -646,6 +650,12 @@ After entering a cell this way, also select the cell of the new board that best 
             btSend.Text = aiRunning ? L.T("Stop", "Stop") : L.T("Invia", "Send");
             btSend.Enabled = btMic.Enabled = has;
             lProvider.Text = AiSettings.Describe();
+            bool web = AiSettings.WebActive;
+            if (web && webDot.Image == null) webDot.Image = AiWeb.Dot(S(10));
+            webDot.Visible = web;
+            webDot.Left = lAi.Left + TextRenderer.MeasureText(lAi.Text, lAi.Font).Width;
+            tips.SetToolTip(webDot, web ? AiWeb.Tip : "");
+            tips.SetToolTip(lProvider, web ? AiWeb.Tip : "");
 
             if (preview.Image != null) { var old = preview.Image; preview.Image = null; old.Dispose(); }
             if (sel)
@@ -1296,6 +1306,9 @@ After entering a cell this way, also select the cell of the new board that best 
             var token = cts.Token;
             aiRunning = true;
             SetStatus(L.F("{0} sta pensando...", "{0} is thinking...", ClaudeCodeProvider.DisplayNameOf(provider)));
+            var cc = provider as ClaudeCodeProvider;
+            if (cc != null && cc.Web)   // ricerche su internet: una riga grigia nel registro dell'assistente
+                cc.ToolUse = use => { string note = AiWeb.Note(use); Ui(delegate { if (aiRunning) Log(note, CAction); }); };
             UpdateUi();
             ThreadPool.QueueUserWorkItem(delegate
             {
