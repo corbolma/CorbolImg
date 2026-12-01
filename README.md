@@ -103,6 +103,8 @@ CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR 
 
 Installazione silenziosa (per l'IT): `CorbolImg-Setup-X.Y.Z.exe /silent` · Disinstallazione: Impostazioni → App, oppure `"%LOCALAPPDATA%\Programs\CorbolImg\Uninstall.exe" /uninstall /silent`.
 
+Al primo avvio una breve **presentazione** (5 pagine: visualizzatore, convertitore, Griglia IA alla *Blade Runner*, Crea e Modifica con l'IA) mostra cosa fa CorbolImg; si riapre dal menu **⋯** → *Benvenuto...*, accanto a *Guida (wiki)*.
+
 Dal menu **⋯**: lingua (italiano e inglese, segue quella di Windows; altre lingue si aggiungono con un file di testo, vedi [lang/README.md](lang/README.md)), **aggiornamenti** (*Controlla aggiornamenti* scarica l'installer dalle Releases e ne verifica lo SHA-256; il controllo automatico giornaliero è disattivato di default) e *Informazioni su CorbolImg*.
 
 ### Compilare dal sorgente
@@ -196,6 +198,8 @@ CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG
 4. To open images with CorbolImg on double-click: at the end of setup answer **Yes** and choose CorbolImg in *Settings → Default apps* (Windows does not let programs do it themselves). You can also do it later from menu **⋯ → Set as default image viewer**, or right-click an image → *Open with* → *Choose another app* → CorbolImg → *Always*.
 
 Silent install (for IT): `CorbolImg-Setup-X.Y.Z.exe /silent` · Uninstall: Settings → Apps, or `"%LOCALAPPDATA%\Programs\CorbolImg\Uninstall.exe" /uninstall /silent`.
+
+On first start a short **welcome tour** (5 pages: viewer, converter, the *Blade Runner*-style AI grid, Create and Edit with AI) shows what CorbolImg does; reopen it from the **⋯** menu → *Welcome tour...*, next to *Guide (wiki)*.
 
 From the **⋯** menu: language (English and Italian, following Windows; more languages can be added with a text file, see [lang/README.md](lang/README.md)), **updates** (*Check for updates* downloads the installer from Releases and verifies its SHA-256; the automatic daily check is off by default) and *About CorbolImg*.
 

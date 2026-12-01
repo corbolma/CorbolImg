@@ -493,7 +493,8 @@ namespace CorbolImg
         readonly ToolStripMenuItem cvThis = new ToolStripMenuItem(), cvFolder = new ToolStripMenuItem(), cvOpen = new ToolStripMenuItem();
         readonly ToolStripMenuItem mUpdAvail = new ToolStripMenuItem(), mFolder = new ToolStripMenuItem(), mCopy = new ToolStripMenuItem(), mPaste = new ToolStripMenuItem(),
             mSlideshow = new ToolStripMenuItem(), mDefault = new ToolStripMenuItem(), mLang = new ToolStripMenuItem(), mCheckUpd = new ToolStripMenuItem(),
-            mAutoUpd = new ToolStripMenuItem(), mSite = new ToolStripMenuItem(), mAbout = new ToolStripMenuItem();
+            mAutoUpd = new ToolStripMenuItem(), mSite = new ToolStripMenuItem(), mAbout = new ToolStripMenuItem(),
+            mWelcome = new ToolStripMenuItem(), mGuide = new ToolStripMenuItem();
         readonly List<ToolStripMenuItem> miLang = new List<ToolStripMenuItem>();
         // Menu del tasto destro
         readonly ContextMenuStrip ctx = new ContextMenuStrip();
@@ -580,6 +581,7 @@ namespace CorbolImg
                 OpenPaths(paths);
                 canvas.Focus();
                 Updater.CheckIfDue(this);
+                WelcomeForm.FirstRun(this);   // presentazione al primo avvio, una volta sola
             };
         }
 
@@ -688,6 +690,9 @@ namespace CorbolImg
                 new ToolStripSeparator(),
                 Mi(mDefault, delegate { SetAsDefault(); }),
                 mLang,
+                new ToolStripSeparator(),
+                Mi(mWelcome, delegate { WelcomeForm.ShowFor(this); }),
+                Mi(mGuide, delegate { Util.OpenUrl(Help.Page("Home", "English")); }),
                 new ToolStripSeparator(),
                 Mi(mCheckUpd, delegate { Updater.Check(this, true); }),
                 mAutoUpd,
@@ -834,6 +839,8 @@ namespace CorbolImg
             mCheckUpd.Text = L.T("Controlla aggiornamenti", "Check for updates");
             mAutoUpd.Text = L.T("Controlla automaticamente (una volta al giorno)", "Check automatically (once a day)");
             mSite.Text = L.T("Pagina del progetto (GitHub)", "Project page (GitHub)");
+            mWelcome.Text = L.T("Benvenuto...", "Welcome tour...");
+            mGuide.Text = L.T("Guida (wiki)", "Guide (wiki)");
             mAbout.Text = L.T("Informazioni su CorbolImg", "About CorbolImg");
 
             cSave.Text = L.T("Salva come...", "Save as...");
