@@ -130,6 +130,19 @@ The actions run in order:
 {""do"":""undo""}  undo your previous answer (all its actions)
 {""do"":""save"",""format"":""png""}  save in the user's Pictures folder; format png, jpg, webp or svg
 {""do"":""grid""}  open the image in the AI grid of CorbolImg (to enhance or retouch details of the rendered pixels)
+{""do"":""edit"",""id"":""photo"",""op"":""brightness"",""amount"":20}  add a retouch to a picture item (see below); same fields as one entry of ""edits""
+{""do"":""crop"",""x"":100,""y"":50,""width"":1600,""height"":900}  cut the canvas to that rectangle (canvas pixels): every item is moved so the content stays in place
+
+Pictures: {""type"":""image"",""src"":""C:\\path\\photo.jpg"",""x"":0,""y"":0,""width"":4000,""height"":3000,""r"":0,""edits"":[...]} draws a picture from a file on the user's PC, stretched to width x height (keep the proportions unless asked), clipped to rounded corners with r; stroke draws a frame; opacity, rotate, scale, translate, shadow work as for other items. ""src"" can only be a file already used in the scene (the user opened it): you cannot add other files. ""edits"" retouch its pixels in order, each {""op"":...,""amount"":...}:
+  brightness, contrast, saturation: -100..100 (saturation -100 = black and white); temperature: -100..100 (> 0 warmer, < 0 cooler)
+  auto_levels: no amount, fixes dull, hazy or color-tinted photos; grayscale, sepia: no amount
+  sharpen, denoise: 1..100; blur: 1..100
+  pixelate: 2..100 = number of blocks across the short side of the area (6-10 hides a face or a plate)
+  rotate: only a small angle from -45 to 45 to straighten a tilted horizon (the edges are cropped); to turn the picture by 90 degrees use the item ""rotate"" and swap the canvas size
+  flip: with ""dir"":""horizontal"" or ""vertical""
+  ""area"":[x,y,w,h] (optional, not for rotate and flip): only that part of the picture, as fractions 0-1 of the picture, 0,0 = top-left
+To change or remove retouches, set the whole ""edits"" list with set; undo also works.
+Editing a photo: when the scene has a picture item with id ""photo"", the user opened that photo to edit it. Keep it and work around it: retouch it (edits), add titles, captions, labels, arrows, circles, highlights, frames, borders, stickers, watermarks or a logo on top, hide parts (pixelate, blur or cover with a shape), crop it (crop), or make room for borders and captions (canvas, then move the items). Use its real content: if you see the image, place things where they belong (a caption on an empty area, an arrow pointing at the right object). You cannot change what the photo shows (remove a person, replace the sky, change faces): say so briefly and offer what you can do.
 
 How to draw well:
 - Plan the composition first: background, then large shapes far away, then the subject, then details, light and text on top. Use groups for objects made of several items.
@@ -147,6 +160,10 @@ How to draw well:
         bool turnSaved;                 // la scena prima di questa risposta dell'assistente è già nella lista "annulla"
         int version, savedVersion = -1; // modifiche, per riusare l'ultimo PNG salvato
         string savedPng;
+        // File che possono comparire negli elementi "image": solo quelli aperti dall'utente con Modifica con l'IA.
+        // L'assistente non può far leggere a CorbolImg altri file del PC (finirebbero anche nell'anteprima che gli si manda).
+        readonly HashSet<string> allowedSrc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string photoDir;                // cartella della foto aperta: lì si salvano le versioni modificate
 
         readonly ToolStrip bar = new ToolStrip();
         readonly ToolStripButton bNew = new ToolStripButton(), bUndo = new ToolStripButton(), bRedo = new ToolStripButton(), bSave = new ToolStripButton(), bGrid = new ToolStripButton();
@@ -415,6 +432,15 @@ How to draw well:
                     "• \"bigger and lower sun\", \"move the boat to the left\", \"remove the clouds\"\n" +
                     "• \"warmer colors\", \"background fading from blue to purple\", \"add a shadow to the text\"\n" +
                     "• \"bigger bold text, Georgia font\", \"undo the last change\""), CUser);
+            Log(L.T("Per modificare una foto", "To edit a photo"), CUser, true);
+            Log(L.T("• Nel visualizzatore: tasto destro → Modifica con l'IA (Ctrl+M), o la freccia accanto a Crea\n" +
+                    "• «aggiungi il titolo Estate 2026 in basso», «una freccia rossa sul campanile», «una cornice bianca con l'ombra»\n" +
+                    "• «schiarisci», «livelli automatici», «più nitida», «bianco e nero», «copri la targa», «ritaglia quadrato»\n" +
+                    "• L'originale non viene toccato: la copia si salva accanto. Togliere persone o cambiare il cielo non si può.",
+                    "• In the viewer: right-click → Edit with AI (Ctrl+M), or the arrow next to Create\n" +
+                    "• \"add the title Summer 2026 at the bottom\", \"a red arrow on the bell tower\", \"a white frame with a shadow\"\n" +
+                    "• \"brighten\", \"auto levels\", \"sharper\", \"black and white\", \"hide the plate\", \"crop it square\"\n" +
+                    "• The original is not touched: the copy is saved next to it. Removing people or changing the sky is not possible."), CUser);
             Log(L.T("Alla fine", "When you are done"), CUser, true);
             Log(L.T("• «salva in PNG» (nella cartella Immagini), «salva in SVG» (vettoriale, si ingrandisce senza perdere qualità)\n" +
                     "• «aprila nella Griglia IA»: per migliorare o ritoccare i dettagli\n" +
@@ -534,6 +560,13 @@ How to draw well:
                 var s = Scene.FromJson(File.ReadAllText(LastPath, Encoding.UTF8));
                 if (s == null || s.Items.Count == 0) return false;
                 scene = s;
+                // le foto della creazione ripresa restano utilizzabili
+                foreach (var it in scene.Items.Where(i => SceneRenderer.TypeOf(i) == "image"))
+                {
+                    string src = AiJson.Str(it, "src") ?? "";
+                    allowedSrc.Add(src);
+                    if (AiJson.Str(it, "id") == "photo") { try { photoDir = Path.GetDirectoryName(src); } catch { } }
+                }
                 return true;
             }
             catch { return false; }
@@ -547,6 +580,58 @@ How to draw well:
                 File.WriteAllText(LastPath, scene.ToJson(), new UTF8Encoding(false));
             }
             catch { }
+        }
+
+        // Modifica con l'IA: la foto aperta nel visualizzatore (con la rotazione non ancora salvata) diventa l'elemento "photo"
+        // di una scena nuova, grande come la foto; l'assistente ci lavora sopra e intorno
+        public void EditImage(string path, int quarterTurns)
+        {
+            if (Busy) { Activate(); return; }
+            string err;
+            var size = SceneImages.NaturalSize(path, quarterTurns, out err);
+            if (size.IsEmpty)
+            {
+                MessageBox.Show(this, L.F("Impossibile aprire {0}\n{1}", "Cannot open {0}\n{1}", Path.GetFileName(path), err), "CorbolImg", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            // una creazione non salvata non si perde senza chiedere (alla chiusura resterebbe solo la foto)
+            if (scene.Items.Count > 0 && savedVersion != version && !(scene.Items.Count == 1 && scene.ById("photo") != null))
+            {
+                Activate();
+                if (MessageBox.Show(this, L.T("Nel pad Crea c'è un'immagine non salvata. Vuoi metterla da parte e modificare la foto?\n\nSe cambi idea, Annulla (Ctrl+Z) la riporta finché il pad resta aperto.",
+                                              "The Create pad has an unsaved image. Put it aside and edit the photo?\n\nIf you change your mind, Undo (Ctrl+Z) brings it back while the pad stays open."),
+                                    "CorbolImg", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            }
+            if (scene.Items.Count > 0 || scene.Title.Length > 0) Checkpoint(false);
+            // tela al massimo di 6000 px per lato: le foto più grandi si riducono
+            double k = Math.Min(1.0, (double)Scene.MaxSide / Math.Max(size.Width, size.Height));
+            int w = Scene.Clamp((int)Math.Round(size.Width * k)), h = Scene.Clamp((int)Math.Round(size.Height * k));
+            allowedSrc.Add(path);
+            try { photoDir = Path.GetDirectoryName(path); } catch { photoDir = null; }
+            scene = new Scene
+            {
+                Width = w, Height = h, Background = "none",
+                Title = Path.GetFileNameWithoutExtension(path) + " " + L.T("(modificata)", "(edited)")
+            };
+            var photo = new Dictionary<string, object> { { "id", "photo" }, { "type", "image" }, { "src", path }, { "x", 0 }, { "y", 0 }, { "width", w }, { "height", h } };
+            if (((quarterTurns % 4) + 4) % 4 != 0) photo["quarter_turns"] = ((quarterTurns % 4) + 4) % 4;
+            scene.Items.Add(photo);
+            history.Clear();
+            results.Clear();
+            Render();
+            log.Clear();
+            Log(L.F("Modifica di {0}", "Editing {0}", Path.GetFileName(path)) + (k < 1 ? "  ·  " + L.F("ridotta a {0}×{1}", "reduced to {0}×{1}", w, h) : ""), CUser, true);
+            Log(L.T("Dimmi cosa cambiare, per esempio: «aggiungi il titolo Estate 2026 in basso», «schiarisci e rendi i colori più caldi», «una cornice bianca con l'ombra», «una freccia rossa sul campanile», «copri la targa», «ritaglia quadrato». L'originale non viene toccato: si salva una copia accanto (Salva o «salvala»).",
+                    "Tell me what to change, for example: \"add the title Summer 2026 at the bottom\", \"brighten it and make the colors warmer\", \"a white frame with a shadow\", \"a red arrow on the bell tower\", \"hide the plate\", \"crop it square\". The original is not touched: a copy is saved next to it (Save or \"save it\")."), CAction);
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            ask.Input.Focus();
+        }
+
+        // Elemento "image" con un file che l'utente non ha aperto: non si accetta
+        bool BadImage(Dictionary<string, object> it)
+        {
+            return SceneRenderer.TypeOf(it) == "image" && !allowedSrc.Contains(AiJson.Str(it, "src") ?? "");
         }
 
         static Dictionary<string, object> AsItem(object o)
@@ -573,6 +658,26 @@ How to draw well:
 
         static string PicturesDir { get { return Environment.GetFolderPath(Environment.SpecialFolder.MyPictures); } }
 
+        // Con una foto aperta (Modifica con l'IA) si salva accanto a lei, se la cartella è scrivibile; se era un'immagine
+        // incollata dagli appunti, nella cartella Immagini. null = nessuna foto: cartella scelta dall'utente o Immagini
+        string SaveDir
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(photoDir) || scene.ById("photo") == null) return null;
+                var photo = AiJson.Str(scene.ById("photo"), "src") ?? "";
+                string dir = ClipboardImages.SaveDir(photo);
+                try
+                {
+                    string t = Path.Combine(dir, ".corbolimg-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+                    File.WriteAllText(t, "");
+                    File.Delete(t);
+                    return dir;
+                }
+                catch { return PicturesDir; }
+            }
+        }
+
         class SaveKind { public string Id, Name, Ext; public OutputFormat Format; }
 
         static List<SaveKind> Kinds()
@@ -593,7 +698,7 @@ How to draw well:
                 Filter = string.Join("|", kinds.Select(k => k.Name + " (*" + k.Ext + ")|*" + k.Ext)),
                 AddExtension = true,
                 OverwritePrompt = true,
-                InitialDirectory = Settings.Get("createDir", PicturesDir),
+                InitialDirectory = SaveDir ?? Settings.Get("createDir", PicturesDir),
                 FileName = BaseName,
             })
             {
@@ -604,7 +709,7 @@ How to draw well:
                 if (ext == ".jpeg") ext = ".jpg";
                 var k2 = kinds.FirstOrDefault(k => k.Ext == ext) ?? kinds[Math.Max(0, Math.Min(kinds.Count - 1, d.FilterIndex - 1))];
                 Settings.Set("createFormat", k2.Id);
-                Settings.Set("createDir", Path.GetDirectoryName(d.FileName));
+                if (SaveDir == null) Settings.Set("createDir", Path.GetDirectoryName(d.FileName));
                 Settings.Save();
                 Save(d.FileName, k2, null);
             }
@@ -616,7 +721,7 @@ How to draw well:
             var kinds = Kinds();
             string id = (format ?? "png").Trim().ToLowerInvariant().TrimStart('.').Replace("jpeg", "jpg");
             var k = kinds.FirstOrDefault(x => x.Id == id) ?? kinds[0];
-            string dir = PicturesDir;
+            string dir = SaveDir ?? PicturesDir;
             string dest = Path.Combine(dir, BaseName + k.Ext);
             for (int i = 2; File.Exists(dest); i++) dest = Path.Combine(dir, BaseName + " (" + i + ")" + k.Ext);
             Save(dest, k, done);
@@ -838,6 +943,7 @@ How to draw well:
             {
                 var it = AsItem(x);
                 if (it == null) continue;
+                if (BadImage(it)) { results.Add("item \"" + AiJson.Str(it, "id") + "\" not added: image src must be a file already in the scene (only files the user opened)"); continue; }
                 string id = AiJson.Str(it, "id");
                 if (string.IsNullOrEmpty(id) || scene.ById(id) != null || list.Any(l => AiJson.Str(l, "id") == id))
                 {
@@ -893,6 +999,13 @@ How to draw well:
                                 var sel = scene.Select(a);
                                 var props = AiJson.Get(a, "props") as IDictionary<string, object> ?? AiJson.Get(a, "set") as IDictionary<string, object>;
                                 if (sel.Count == 0 || props == null) { results.Add("set: " + (sel.Count == 0 ? "no item with that id/group" : "missing props")); break; }
+                                // un elemento non può diventare una foto presa da un file che l'utente non ha aperto
+                                if (sel.Any(it => BadImage(new Dictionary<string, object>
+                                    {
+                                        { "type", props.ContainsKey("type") ? props["type"] : AiJson.Get(it, "type") },
+                                        { "src", props.ContainsKey("src") ? props["src"] : AiJson.Get(it, "src") }
+                                    })))
+                                { results.Add("set: image src must be a file already in the scene (only files the user opened)"); break; }
                                 Checkpoint(true);
                                 foreach (var it in sel)
                                     foreach (var kv in props)
@@ -909,6 +1022,7 @@ How to draw well:
                                 var old = scene.ById(AiJson.Str(a, "id"));
                                 var it = AsItem(AiJson.Get(a, "item"));
                                 if (old == null || it == null) { results.Add("replace: " + (old == null ? "no item with that id" : "missing item")); break; }
+                                if (BadImage(it)) { results.Add("replace: image src must be a file already in the scene (only files the user opened)"); break; }
                                 Checkpoint(true);
                                 it["id"] = AiJson.Str(old, "id");
                                 scene.Items[scene.Items.IndexOf(old)] = it;
@@ -977,6 +1091,43 @@ How to draw well:
                                 scene = s2;
                                 scene.Items.AddRange(NewItems(new Dictionary<string, object> { { "items", items.Take(Scene.MaxItems).ToArray() } }));
                                 Log("▸ " + L.F("Nuova scena, elementi: {0}", "New scene, items: {0}", scene.Items.Count), CAction);
+                                break;
+                            }
+                        case "edit":
+                            {
+                                // un ritocco in più in fondo agli "edits" della foto
+                                var it = scene.ById(AiJson.Str(a, "id") ?? "photo");
+                                if (it == null || SceneRenderer.TypeOf(it) != "image") { results.Add("edit: no picture item with that id"); break; }
+                                string perr;
+                                var op = ImageEdits.Parse(a, out perr);
+                                if (op == null) { results.Add("edit: " + perr); Log(L.F("Ritocco non valido: {0}", "Invalid edit: {0}", perr), CError); break; }
+                                Checkpoint(true);
+                                var entry = new Dictionary<string, object> { { "op", op.Op } };
+                                if (ImageEdits.HasAmount(op.Op)) entry["amount"] = op.Amount;
+                                if (op.Op == "flip") entry["dir"] = op.Dir;
+                                if (!op.Whole) entry["area"] = new object[] { Math.Round(op.Area.X, 4), Math.Round(op.Area.Y, 4), Math.Round(op.Area.Width, 4), Math.Round(op.Area.Height, 4) };
+                                var list = (AiJson.Get(it, "edits") as IList ?? new object[0]).Cast<object>().ToList();
+                                list.Add(entry);
+                                it["edits"] = list.ToArray();
+                                Log("▸ " + L.F("Ritocca {0}: {1}", "Edit {0}: {1}", AiJson.Str(it, "id"), op.Describe()), CAction);
+                                break;
+                            }
+                        case "crop":
+                            {
+                                float cx = SceneVal.F(a, "x", 0), cy = SceneVal.F(a, "y", 0);
+                                float cw = SceneVal.F(a, "width", scene.Width - cx), ch = SceneVal.F(a, "height", scene.Height - cy);
+                                int nw = Scene.Clamp((int)Math.Round(cw)), nh = Scene.Clamp((int)Math.Round(ch));
+                                if (cw < Scene.MinSide || ch < Scene.MinSide) { results.Add("crop: the rectangle is too small"); break; }
+                                Checkpoint(true);
+                                // tutti gli elementi si spostano di -x,-y: il contenuto resta dov'era rispetto al ritaglio
+                                foreach (var it in scene.Items)
+                                {
+                                    var t = SceneVal.Points(AiJson.Get(it, "translate"));
+                                    float tx = t.Count > 0 ? t[0].X : 0, ty = t.Count > 0 ? t[0].Y : 0;
+                                    it["translate"] = new object[] { Math.Round(tx - cx, 2), Math.Round(ty - cy, 2) };
+                                }
+                                scene.Width = nw; scene.Height = nh;
+                                Log("▸ " + L.F("Ritaglia a {0}×{1}", "Crop to {0}×{1}", nw, nh), CAction);
                                 break;
                             }
                         case "clear":

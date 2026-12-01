@@ -484,7 +484,10 @@ namespace CorbolImg
         readonly ToolStripButton bOpen = new ToolStripButton(), bPrev = new ToolStripButton(), bNext = new ToolStripButton(),
             bZoomOut = new ToolStripButton(), bFit = new ToolStripButton(), b100 = new ToolStripButton(), bZoomIn = new ToolStripButton(),
             bRotL = new ToolStripButton(), bRotR = new ToolStripButton(), bDelete = new ToolStripButton(),
-            bSaveAs = new ToolStripButton(), bInfo = new ToolStripButton(), bFull = new ToolStripButton(), bGrid = new ToolStripButton(), bCreate = new ToolStripButton();
+            bSaveAs = new ToolStripButton(), bInfo = new ToolStripButton(), bFull = new ToolStripButton(), bGrid = new ToolStripButton();
+        // Crea: clic = immagine nuova; freccia = nuova o modifica di quella mostrata
+        readonly ToolStripSplitButton bCreate = new ToolStripSplitButton();
+        readonly ToolStripMenuItem crNew = new ToolStripMenuItem(), crEdit = new ToolStripMenuItem();
         readonly ToolStripSplitButton bConvert = new ToolStripSplitButton();
         readonly ToolStripDropDownButton bMore = new ToolStripDropDownButton();
         readonly ToolStripMenuItem cvThis = new ToolStripMenuItem(), cvFolder = new ToolStripMenuItem(), cvOpen = new ToolStripMenuItem();
@@ -496,7 +499,7 @@ namespace CorbolImg
         readonly ContextMenuStrip ctx = new ContextMenuStrip();
         readonly ToolStripMenuItem cSave = new ToolStripMenuItem(), cConvert = new ToolStripMenuItem(), cCopy = new ToolStripMenuItem(), cPaste = new ToolStripMenuItem(),
             cFolder = new ToolStripMenuItem(), cRotL = new ToolStripMenuItem(), cRotR = new ToolStripMenuItem(), cDelete = new ToolStripMenuItem(),
-            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem(), cCreate = new ToolStripMenuItem();
+            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem(), cCreate = new ToolStripMenuItem(), cEditAi = new ToolStripMenuItem();
         // Immagine, informazioni, barra di stato
         readonly ImageCanvas canvas = new ImageCanvas();
         readonly Panel infoPanel = new Panel();
@@ -637,7 +640,12 @@ namespace CorbolImg
             });
             Glyph(bSaveAs, Glyphs.SaveAs); bSaveAs.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bSaveAs.Click += delegate { SaveAs(); };
             Glyph(bGrid, Glyphs.Grid); bGrid.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bGrid.Click += delegate { OpenGrid(); };
-            Glyph(bCreate, Glyphs.Brush); bCreate.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bCreate.Click += delegate { Program.OpenCreate(); };
+            Glyph(bCreate, Glyphs.Brush); bCreate.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bCreate.ButtonClick += delegate { Program.OpenCreate(); };
+            crNew.ShortcutKeyDisplayString = "Ctrl+N";
+            crEdit.ShortcutKeyDisplayString = "Ctrl+M";
+            bCreate.DropDownItems.AddRange(new ToolStripItem[] { Mi(crNew, delegate { Program.OpenCreate(); }), Mi(crEdit, delegate { EditWithAi(); }) });
+            bCreate.DropDownOpening += delegate { crEdit.Enabled = Current != null; };
+            Menus.Setup(bCreate);
             foreach (var b in new ToolStripItem[] { bMore, bFull, bInfo, bConvert, bSaveAs, bGrid, bCreate })
                 b.Alignment = ToolStripItemAlignment.Right;
 
@@ -706,7 +714,8 @@ namespace CorbolImg
         void BuildContextMenu()
         {
             Glyph(cSave, Glyphs.SaveAs); Glyph(cConvert, Glyphs.Convert); Glyph(cCopy, Glyphs.Copy); Glyph(cFolder, Glyphs.Folder);
-            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid); Glyph(cCreate, Glyphs.Brush);
+            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid); Glyph(cCreate, Glyphs.Brush); Glyph(cEditAi, Glyphs.Brush);
+            cEditAi.ShortcutKeyDisplayString = "Ctrl+M";
             cCreate.ShortcutKeyDisplayString = "Ctrl+N";
             cGrid.ShortcutKeyDisplayString = "G";
             cSave.ShortcutKeyDisplayString = "Ctrl+S";
@@ -723,6 +732,7 @@ namespace CorbolImg
                 Mi(cSave, delegate { SaveAs(); }),
                 Mi(cConvert, delegate { ConvertThis(); }),
                 Mi(cGrid, delegate { OpenGrid(); }),
+                Mi(cEditAi, delegate { EditWithAi(); }),
                 Mi(cCreate, delegate { Program.OpenCreate(); }),
                 Mi(cCopy, delegate { CopyCurrent(); }),
                 Mi(cPaste, delegate { Paste(); }),
@@ -740,7 +750,7 @@ namespace CorbolImg
             ctx.Opening += (s, e) =>
             {
                 bool has = Current != null;
-                foreach (var m in new[] { cSave, cConvert, cCopy, cFolder, cRotL, cRotR, cDelete, cGrid }) m.Enabled = has;
+                foreach (var m in new[] { cSave, cConvert, cCopy, cFolder, cRotL, cRotR, cDelete, cGrid, cEditAi }) m.Enabled = has;
                 cPaste.Enabled = ClipboardImages.Available();
                 cInfo.Checked = infoPanel.Visible;
                 cFull.Checked = fullScreen;
@@ -806,7 +816,9 @@ namespace CorbolImg
             bGrid.Text = L.T("Griglia IA", "AI grid");
             bGrid.ToolTipText = L.T("Dividi l'immagine a scacchiera e migliora i riquadri con l'IA (G)", "Divide the image into a grid and enhance tiles with AI (G)");
             bCreate.Text = L.T("Crea", "Create");
-            bCreate.ToolTipText = L.T("Crea un'immagine da zero con l'assistente IA (Ctrl+N)", "Create an image from scratch with the AI assistant (Ctrl+N)");
+            bCreate.ToolTipText = L.T("Crea un'immagine da zero con l'assistente IA (Ctrl+N), o modifica quella mostrata (Ctrl+M)", "Create an image from scratch with the AI assistant (Ctrl+N), or edit the one shown (Ctrl+M)");
+            crNew.Text = L.T("Nuova immagine con l'IA", "New image with AI");
+            crEdit.Text = L.T("Modifica questa immagine con l'IA", "Edit this image with AI");
             bInfo.ToolTipText = L.T("Informazioni sull'immagine (I)", "Image information (I)");
             bFull.ToolTipText = L.T("Schermo intero (F11)", "Full screen (F11)");
             bMore.ToolTipText = L.T("Altro", "More");
@@ -834,6 +846,7 @@ namespace CorbolImg
             cDelete.Text = L.T("Sposta nel Cestino", "Move to Recycle Bin");
             cGrid.Text = L.T("Griglia IA...", "AI grid...");
             cCreate.Text = L.T("Crea un'immagine con l'IA...", "Create an image with AI...");
+            cEditAi.Text = L.T("Modifica con l'IA...", "Edit with AI...");
             cInfo.Text = L.T("Informazioni", "Information");
             cFull.Text = L.T("Schermo intero", "Full screen");
             tips.SetToolTip(canvas, null);
@@ -1261,6 +1274,18 @@ namespace CorbolImg
         }
 
         // Griglia IA sull'immagine mostrata (con la rotazione non ancora salvata)
+        // Modifica con l'IA: l'immagine mostrata (con la rotazione non ancora salvata) si apre nel pad Crea
+        void EditWithAi()
+        {
+            string p = Current;
+            if (p == null) return;
+            var pic = cache.Get(p);
+            if (pic != null && pic.Animated) { ShowFlash(L.T("Modifica con l'IA non funziona con le GIF animate.", "Edit with AI does not work with animated GIFs.")); return; }
+            int t;
+            turns.TryGetValue(p, out t);
+            Program.OpenEdit(p, t);
+        }
+
         void OpenGrid()
         {
             string p = Current;
@@ -1451,6 +1476,7 @@ namespace CorbolImg
                 case Keys.Control | Keys.E: ConvertThis(); return true;
                 case Keys.G: OpenGrid(); return true;
                 case Keys.Control | Keys.N: Program.OpenCreate(); return true;
+                case Keys.Control | Keys.M: EditWithAi(); return true;
                 case Keys.Control | Keys.W: Close(); return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);

@@ -106,6 +106,13 @@ namespace CorbolImg
 
         // Pad Crea: una sola finestra, riportata davanti se è già aperta
         static CreateForm creator;
+        // Modifica con l'IA: la foto si apre nel pad Crea
+        public static void OpenEdit(string path, int quarterTurns)
+        {
+            OpenCreate();
+            creator.EditImage(path, quarterTurns);
+        }
+
         public static void OpenCreate()
         {
             if (creator == null || creator.IsDisposed)

@@ -249,7 +249,7 @@ namespace CorbolImg
 
     static class SceneRenderer
     {
-        public static readonly string[] Types = { "rect", "ellipse", "circle", "line", "polyline", "polygon", "path", "star", "text" };
+        public static readonly string[] Types = { "rect", "ellipse", "circle", "line", "polyline", "polygon", "path", "star", "text", "image" };
 
         // Disegna la scena alle sue dimensioni; "problems" riceve gli elementi che non si possono disegnare
         public static Bitmap Render(Scene s, List<string> problems)
@@ -306,8 +306,18 @@ namespace CorbolImg
             switch (TypeOf(it))
             {
                 case "rect":
+                case "image":
                     {
                         float x = f("x", 0), y = f("y", 0), w = f("width", f("w", 0)), h = f("height", f("h", 0)), r = f("r", f("rx", 0));
+                        if (TypeOf(it) == "image" && (w <= 0 || h <= 0))
+                        {
+                            // senza misure: quelle dell'immagine
+                            string ierr;
+                            var bmp = SceneImages.Get(it, out ierr);
+                            if (bmp == null) { err = ierr; break; }
+                            if (w <= 0) w = bmp.Width;
+                            if (h <= 0) h = bmp.Height;
+                        }
                         if (w < 0) { x += w; w = -w; }
                         if (h < 0) { y += h; h = -h; }
                         if (w <= 0 || h <= 0) { err = "width and height must be > 0"; break; }
@@ -611,14 +621,36 @@ namespace CorbolImg
                 if (op > 1) op /= 100;
                 object fill = AiJson.Get(it, "fill"), stroke = AiJson.Get(it, "stroke");
                 bool isText = TypeOf(it) == "text";
-                if (fill == null && stroke == null) { if (open) stroke = "#000000"; else fill = "#000000"; }
+                string problem = null;
+                Bitmap photo = null;
+                if (TypeOf(it) == "image")
+                {
+                    // foto da file: si disegna lei al posto del riempimento (che fa solo da sagoma per l'ombra)
+                    photo = SceneImages.Get(it, out problem);
+                    if (photo == null) return problem;
+                    fill = "#000000";
+                }
+                else if (fill == null && stroke == null) { if (open) stroke = "#000000"; else fill = "#000000"; }
                 if (SceneVal.IsNone(fill) || (TypeOf(it) == "line")) fill = null;
                 if (SceneVal.IsNone(stroke)) stroke = null;
                 float sw = SceneVal.F(it, "stroke_width", SceneVal.F(it, "width_stroke", isText ? 1 : 2));
-                string problem = null;
                 Action<Graphics> shape = tg =>
                 {
-                    if (fill != null) problem = problem ?? Paint(tg, fill, op, b, canvas, br => tg.FillPath(br, path));
+                    if (photo != null)
+                    {
+                        var st = tg.Save();
+                        tg.SetClip(path, CombineMode.Intersect);
+                        tg.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        using (var ia = new ImageAttributes())
+                        {
+                            ia.SetWrapMode(WrapMode.TileFlipXY);
+                            if (op < 1) ia.SetColorMatrix(new ColorMatrix { Matrix33 = Math.Max(0, op) });
+                            tg.DrawImage(photo, new[] { new PointF(b.Left, b.Top), new PointF(b.Right, b.Top), new PointF(b.Left, b.Bottom) },
+                                         new RectangleF(0, 0, photo.Width, photo.Height), GraphicsUnit.Pixel, ia);
+                        }
+                        tg.Restore(st);
+                    }
+                    else if (fill != null) problem = problem ?? Paint(tg, fill, op, b, canvas, br => tg.FillPath(br, path));
                     if (stroke != null) problem = problem ?? Paint(tg, stroke, op, b, canvas, br => { using (var pen = MakePen(br, sw, it)) tg.DrawPath(pen, path); });
                 };
                 using (var m = Transform(it, b))
@@ -753,6 +785,30 @@ namespace CorbolImg
                 {
                     var b = path.GetBounds();
                     object fill = AiJson.Get(it, "fill"), stroke = AiJson.Get(it, "stroke");
+                    if (TypeOf(it) == "image")
+                    {
+                        // foto: <image> incorporata in PNG (con i ritocchi), ritagliata dagli angoli arrotondati, più l'eventuale contorno
+                        string ierr;
+                        var bmp = SceneImages.Get(it, out ierr);
+                        if (bmp == null) continue;
+                        body.Append("<g");
+                        string gid = AiJson.Str(it, "id");
+                        if (!string.IsNullOrEmpty(gid)) body.Append(" id=\"").Append(Esc(gid)).Append("\"");
+                        body.Append(CommonAttrs(it, b, defs, ref n)).Append(">");
+                        string clip = "";
+                        if (SceneVal.F(it, "r", SceneVal.F(it, "rx", 0)) > 0.01f)
+                        {
+                            string cid = "c" + (++n);
+                            defs.Append("<clipPath id=\"").Append(cid).Append("\"><path d=\"").Append(PathData(path)).Append("\"/></clipPath>\n");
+                            clip = " clip-path=\"url(#" + cid + ")\"";
+                        }
+                        body.Append("<image x=\"").Append(N(b.X)).Append("\" y=\"").Append(N(b.Y)).Append("\" width=\"").Append(N(b.Width)).Append("\" height=\"").Append(N(b.Height))
+                            .Append("\" preserveAspectRatio=\"none\"").Append(clip).Append(" href=\"data:image/png;base64,").Append(Png64(bmp)).Append("\"/>");
+                        if (!SceneVal.IsNone(stroke))
+                            body.Append("<path d=\"").Append(PathData(path)).Append("\" fill=\"none\"").Append(StrokeAttrs(it, stroke, b, defs, ref n)).Append("/>");
+                        body.Append("</g>\n");
+                        continue;
+                    }
                     bool isText = TypeOf(it) == "text";
                     if (fill == null && stroke == null) { if (open) stroke = "#000000"; else fill = "#000000"; }
                     if (SceneVal.IsNone(fill) || TypeOf(it) == "line") fill = null;
@@ -763,45 +819,8 @@ namespace CorbolImg
                     body.Append(" d=\"").Append(PathData(path)).Append("\"");
                     if (path.FillMode == FillMode.Alternate) body.Append(" fill-rule=\"evenodd\"");
                     body.Append(fill != null ? SvgPaint("fill", fill, b, defs, ref n) : " fill=\"none\"");
-                    if (stroke != null)
-                    {
-                        float sw = SceneVal.F(it, "stroke_width", SceneVal.F(it, "width_stroke", isText ? 1 : 2));
-                        body.Append(SvgPaint("stroke", stroke, b, defs, ref n)).Append(" stroke-width=\"").Append(N(sw)).Append("\"");
-                        string cap = (AiJson.Str(it, "linecap") ?? "round").ToLowerInvariant(), join = (AiJson.Str(it, "linejoin") ?? "round").ToLowerInvariant();
-                        body.Append(" stroke-linecap=\"").Append(cap == "butt" || cap == "square" ? cap : "round").Append("\"");
-                        body.Append(" stroke-linejoin=\"").Append(join == "miter" || join == "bevel" ? join : "round").Append("\"");
-                        var dl = AiJson.Get(it, "dash") as IList;
-                        if (dl != null && dl.Count >= 2) body.Append(" stroke-dasharray=\"").Append(string.Join(" ", dl.Cast<object>().Select(x => N((float)(SceneVal.Num(x) ?? 1))))).Append("\"");
-                        else if ((AiJson.Get(it, "dash") as string) == "dashed") body.Append(" stroke-dasharray=\"").Append(N(sw * 3)).Append(" ").Append(N(sw * 2)).Append("\"");
-                        else if ((AiJson.Get(it, "dash") as string) == "dotted") body.Append(" stroke-dasharray=\"0.1 ").Append(N(sw * 2)).Append("\"");
-                    }
-                    float op = SceneVal.F(it, "opacity", 1);
-                    if (op > 1) op /= 100;
-                    if (op < 1) body.Append(" opacity=\"").Append(N(op)).Append("\"");
-                    float blur = SceneVal.F(it, "blur", 0);
-                    var sh = AiJson.Get(it, "shadow");
-                    if (blur >= 0.75f || (sh != null && !SceneVal.IsNone(sh)))
-                    {
-                        string fid = "f" + (++n);
-                        defs.Append("<filter id=\"").Append(fid).Append("\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\">");
-                        if (sh != null && !SceneVal.IsNone(sh))
-                        {
-                            Color sc;
-                            if (!SceneVal.TryColor(AiJson.Get(sh, "color") ?? "#00000066", out sc)) sc = Color.FromArgb(102, 0, 0, 0);
-                            defs.Append("<feDropShadow dx=\"").Append(N(SceneVal.F(sh, "dx", 6))).Append("\" dy=\"").Append(N(SceneVal.F(sh, "dy", 6)))
-                                .Append("\" stdDeviation=\"").Append(N(SceneVal.F(sh, "blur", 12) / 2)).Append("\" flood-color=\"").Append(Hex(sc))
-                                .Append("\" flood-opacity=\"").Append(N(sc.A / 255f)).Append("\"/>");
-                        }
-                        if (blur >= 0.75f) defs.Append("<feGaussianBlur stdDeviation=\"").Append(N(blur / 2)).Append("\"/>");
-                        defs.Append("</filter>\n");
-                        body.Append(" filter=\"url(#").Append(fid).Append(")\"");
-                    }
-                    using (var m = Transform(it, b))
-                        if (m != null)
-                        {
-                            var e = m.Elements;
-                            body.Append(" transform=\"matrix(").Append(string.Join(" ", e.Select(N))).Append(")\"");
-                        }
+                    if (stroke != null) body.Append(StrokeAttrs(it, stroke, b, defs, ref n));
+                    body.Append(CommonAttrs(it, b, defs, ref n));
                     body.Append("/>\n");
                 }
             }
@@ -813,6 +832,65 @@ namespace CorbolImg
             if (defs.Length > 0) sb.Append("<defs>\n").Append(defs).Append("</defs>\n");
             sb.Append(body).Append("</svg>\n");
             return sb.ToString();
+        }
+
+        static string StrokeAttrs(object it, object stroke, RectangleF b, StringBuilder defs, ref int n)
+        {
+            var sb = new StringBuilder();
+            bool isText = TypeOf(it) == "text";
+            float sw = SceneVal.F(it, "stroke_width", SceneVal.F(it, "width_stroke", isText ? 1 : 2));
+            sb.Append(SvgPaint("stroke", stroke, b, defs, ref n)).Append(" stroke-width=\"").Append(N(sw)).Append("\"");
+            string cap = (AiJson.Str(it, "linecap") ?? "round").ToLowerInvariant(), join = (AiJson.Str(it, "linejoin") ?? "round").ToLowerInvariant();
+            sb.Append(" stroke-linecap=\"").Append(cap == "butt" || cap == "square" ? cap : "round").Append("\"");
+            sb.Append(" stroke-linejoin=\"").Append(join == "miter" || join == "bevel" ? join : "round").Append("\"");
+            var dl = AiJson.Get(it, "dash") as IList;
+            if (dl != null && dl.Count >= 2) sb.Append(" stroke-dasharray=\"").Append(string.Join(" ", dl.Cast<object>().Select(x => N((float)(SceneVal.Num(x) ?? 1))))).Append("\"");
+            else if ((AiJson.Get(it, "dash") as string) == "dashed") sb.Append(" stroke-dasharray=\"").Append(N(sw * 3)).Append(" ").Append(N(sw * 2)).Append("\"");
+            else if ((AiJson.Get(it, "dash") as string) == "dotted") sb.Append(" stroke-dasharray=\"0.1 ").Append(N(sw * 2)).Append("\"");
+            return sb.ToString();
+        }
+
+        // Trasparenza, sfocatura/ombra (filtro) e trasformazione dell'elemento
+        static string CommonAttrs(object it, RectangleF b, StringBuilder defs, ref int n)
+        {
+            var sb = new StringBuilder();
+            float op = SceneVal.F(it, "opacity", 1);
+            if (op > 1) op /= 100;
+            if (op < 1) sb.Append(" opacity=\"").Append(N(op)).Append("\"");
+            float blur = SceneVal.F(it, "blur", 0);
+            var sh = AiJson.Get(it, "shadow");
+            if (blur >= 0.75f || (sh != null && !SceneVal.IsNone(sh)))
+            {
+                string fid = "f" + (++n);
+                defs.Append("<filter id=\"").Append(fid).Append("\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\">");
+                if (sh != null && !SceneVal.IsNone(sh))
+                {
+                    Color sc;
+                    if (!SceneVal.TryColor(AiJson.Get(sh, "color") ?? "#00000066", out sc)) sc = Color.FromArgb(102, 0, 0, 0);
+                    defs.Append("<feDropShadow dx=\"").Append(N(SceneVal.F(sh, "dx", 6))).Append("\" dy=\"").Append(N(SceneVal.F(sh, "dy", 6)))
+                        .Append("\" stdDeviation=\"").Append(N(SceneVal.F(sh, "blur", 12) / 2)).Append("\" flood-color=\"").Append(Hex(sc))
+                        .Append("\" flood-opacity=\"").Append(N(sc.A / 255f)).Append("\"/>");
+                }
+                if (blur >= 0.75f) defs.Append("<feGaussianBlur stdDeviation=\"").Append(N(blur / 2)).Append("\"/>");
+                defs.Append("</filter>\n");
+                sb.Append(" filter=\"url(#").Append(fid).Append(")\"");
+            }
+            using (var m = Transform(it, b))
+                if (m != null)
+                {
+                    var e = m.Elements;
+                    sb.Append(" transform=\"matrix(").Append(string.Join(" ", e.Select(N))).Append(")\"");
+                }
+            return sb.ToString();
+        }
+
+        static string Png64(Bitmap bmp)
+        {
+            using (var ms = new System.IO.MemoryStream())
+            {
+                bmp.Save(ms, ImageFormat.Png);
+                return Convert.ToBase64String(ms.ToArray());
+            }
         }
 
         static string SvgPaint(string attr, object spec, RectangleF bounds, StringBuilder defs, ref int n)
@@ -897,6 +975,81 @@ namespace CorbolImg
         static string N(float v) { return Math.Round(v, 2).ToString("0.##", CultureInfo.InvariantCulture); }
         static string Hex(Color c) { return "#" + c.R.ToString("x2") + c.G.ToString("x2") + c.B.ToString("x2"); }
         static string Esc(string s) { return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;"); }
+    }
+
+    // Foto degli elementi "image": si leggono dal file una volta (con le rotazioni non salvate del visualizzatore,
+    // "quarter_turns") e si tengono in memoria, insieme alla versione con i ritocchi ("edits", gli stessi della Griglia IA).
+    // Solo i file aperti dall'utente: chi aggiunge un elemento "image" (il pad Crea) controlla "src".
+    static class SceneImages
+    {
+        class Entry { public string Key; public Bitmap Bmp; }
+        static readonly List<Entry> cache = new List<Entry>();   // le più recenti in fondo
+        const int Keep = 4;
+
+        static Bitmap Find(string key)
+        {
+            var e = cache.FirstOrDefault(x => x.Key == key);
+            if (e == null) return null;
+            cache.Remove(e);
+            cache.Add(e);
+            return e.Bmp;
+        }
+
+        static void Store(string key, Bitmap bmp)
+        {
+            cache.Add(new Entry { Key = key, Bmp = bmp });
+            while (cache.Count > Keep) { cache[0].Bmp.Dispose(); cache.RemoveAt(0); }
+        }
+
+        public static Bitmap Original(string src, int turns, out string err)
+        {
+            err = null;
+            if (string.IsNullOrEmpty(src)) { err = "image needs \"src\""; return null; }
+            string key = "O|" + src + "|" + turns;
+            var b = Find(key);
+            if (b != null) return b;
+            try
+            {
+                b = Imaging.ToGdi(Imaging.Load(src));
+                ViewerForm.ApplyTurns(b, turns);
+            }
+            catch (Exception ex) { err = "cannot read the image file (" + ex.Message + ")"; return null; }
+            Store(key, b);
+            return b;
+        }
+
+        // Foto con i ritocchi; err non nullo anche quando la foto c'è ma un ritocco non è valido (quello si salta)
+        public static Bitmap Get(object it, out string err)
+        {
+            string src = AiJson.Str(it, "src");
+            int turns = SceneVal.Int(it, "quarter_turns", 0);
+            var orig = Original(src, turns, out err);
+            if (orig == null) return null;
+            var list = AiJson.Get(it, "edits") as IList;
+            if (list == null || list.Count == 0) return orig;
+            string key = "E|" + src + "|" + turns + "|" + AiJson.Json.Serialize(list);
+            var done = Find(key);
+            var ops = new List<EditOp>();
+            var bad = new List<string>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                string perr;
+                var op = ImageEdits.Parse(list[i], out perr);
+                if (op != null) ops.Add(op); else bad.Add("edit " + (i + 1) + ": " + perr);
+            }
+            if (bad.Count > 0) err = string.Join("; ", bad);
+            if (done != null) return done;
+            if (ops.Count == 0) return orig;
+            var res = ImageEdits.ApplyAll(orig, ops);
+            Store(key, res);
+            return res;
+        }
+
+        public static Size NaturalSize(string src, int turns, out string err)
+        {
+            var b = Original(src, turns, out err);
+            return b == null ? Size.Empty : b.Size;
+        }
     }
 
     // Dati di un tracciato SVG ("M10 10 L50 20 C... Z") in un GraphicsPath: M L H V C S Q T A Z, assoluti e relativi

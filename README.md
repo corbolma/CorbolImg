@@ -63,6 +63,13 @@ Il pulsante **Crea** (**Ctrl+N**, anche dal tasto destro o dalla finestra vuota)
 - **Griglia IA**: salva l'immagine e la apre nella Griglia IA, per migliorare o ritoccare i dettagli.
 - L'ultima creazione viene ripresa alla prossima apertura. Stesso assistente e stesse impostazioni della Griglia IA, con gli stessi pulsanti (Detta, Recenti, Nuova chat, Chiedi) e comandi (**?**).
 
+### Modifica con l'IA
+Tasto destro su un'immagine aperta → **Modifica con l'IA...** (**Ctrl+M**, anche dalla freccia accanto a *Crea*): la foto si apre nel pad Crea e la modifichi a parole con l'assistente.
+- **Ritocchi**: luminosità, contrasto, colori più caldi o freddi, livelli automatici, nitidezza, riduzione del rumore, bianco e nero, seppia, raddrizzamento e pixel grossi su una zona (*«copri la targa»*).
+- **Sopra la foto**: titoli, didascalie, frecce, cerchi, evidenziazioni, cornici, angoli arrotondati, ombre, filigrane (*«aggiungi il titolo Estate 2026 in basso»*, *«una freccia rossa sul campanile»*).
+- **Ritaglio** (*«ritaglia quadrato»*) e tela più grande per bordi e didascalie.
+- L'**originale non viene toccato**: la copia si salva accanto, con un nome come `foto (modificata).jpg`. L'assistente non può cambiare quello che la foto mostra (togliere una persona, sostituire il cielo) e può usare solo le foto che hai aperto tu.
+
 ### Formati letti
 CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR e, con le estensioni gratuite del Microsoft Store, anche **HEIC/HEIF** (foto di iPhone), **WebP**, **AVIF**, **JPEG XL** e i **RAW** delle fotocamere (CR2, CR3, NEF, ARW, DNG, ORF, RW2...). Se un'immagine non si apre, installa l'estensione corrispondente: *Estensioni immagine HEIF* (con *Estensioni video HEVC*), *Estensioni immagine WebP*, *Estensione video AV1*, *Raw Image Extension*.
 
@@ -77,7 +84,7 @@ CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR 
 | F11 · F · Esc | schermo intero | I | informazioni |
 | F5 | presentazione | Ctrl+W | chiudi |
 | G | griglia IA | Ctrl+V | incolla dagli appunti |
-| Ctrl+N | crea con l'IA | | |
+| Ctrl+N | crea con l'IA | Ctrl+M | modifica con l'IA |
 
 ### Installazione
 1. Scarica `CorbolImg-Setup-X.Y.Z.exe` dalle [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
@@ -148,6 +155,13 @@ The **Create** button (**Ctrl+N**, also from the right-click menu or the empty w
 - **AI grid**: saves the image and opens it in the AI grid, to enhance or retouch details.
 - The last creation is picked up the next time you open it. Same assistant and settings as the AI grid, with the same buttons (Dictate, Recent, New chat, Ask) and commands (**?**).
 
+### Edit with AI
+Right-click an open image → **Edit with AI...** (**Ctrl+M**, also from the arrow next to *Create*): the photo opens in the Create pad and you edit it in words with the assistant.
+- **Retouching**: brightness, contrast, warmer or cooler colors, auto levels, sharpening, noise reduction, black and white, sepia, straightening and pixelating an area (*"hide the plate"*).
+- **On top of the photo**: titles, captions, arrows, circles, highlights, frames, rounded corners, shadows, watermarks (*"add the title Summer 2026 at the bottom"*, *"a red arrow on the bell tower"*).
+- **Cropping** (*"crop it square"*) and a bigger canvas for borders and captions.
+- The **original is not touched**: the copy is saved next to it, with a name like `photo (edited).jpg`. The assistant cannot change what the photo shows (remove a person, replace the sky) and can only use the photos you opened.
+
 ### Formats it reads
 CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR and, with the free Microsoft Store extensions, also **HEIC/HEIF** (iPhone photos), **WebP**, **AVIF**, **JPEG XL** and camera **RAW** files (CR2, CR3, NEF, ARW, DNG, ORF, RW2...). If an image won't open, install the matching extension: *HEIF Image Extensions* (with *HEVC Video Extensions*), *WebP Image Extensions*, *AV1 Video Extension*, *Raw Image Extension*.
 
@@ -162,7 +176,7 @@ CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG
 | F11 · F · Esc | full screen | I | information |
 | F5 | slideshow | Ctrl+W | close |
 | G | AI grid | Ctrl+V | paste from the clipboard |
-| Ctrl+N | create with AI | | |
+| Ctrl+N | create with AI | Ctrl+M | edit with AI |
 
 ### Installation
 1. Download `CorbolImg-Setup-X.Y.Z.exe` from [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
