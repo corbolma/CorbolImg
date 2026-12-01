@@ -23,7 +23,8 @@ namespace CorbolImg
             SaveAs = '', Convert = '', More = '', Copy = '', Folder = '', Slideshow = '',
             Grid = '', Mic = '';
         // pad Crea: pennello, nuova tela, annulla, ripeti
-        public const char Brush = '', New = '', Undo = '', Redo = '';
+        public const char History = '';   // domande recenti dell'assistente
+        public const char Brush ='', New = '', Undo = '', Redo = '';
 
         static string font;
         static string Font

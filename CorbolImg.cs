@@ -185,6 +185,20 @@ namespace CorbolImg
             Keep(item);
         }
 
+        // Menu che si apre da un pulsante in fondo alla finestra: sopra (o sotto se sopra non c'è posto),
+        // verso destra o verso sinistra, sempre sullo schermo del pulsante
+        public static void ShowFrom(ContextMenuStrip menu, Control button)
+        {
+            var anchor = button.RectangleToScreen(button.ClientRectangle);
+            var wa = Screen.FromRectangle(anchor).WorkingArea;
+            var sz = menu.GetPreferredSize(Size.Empty);
+            bool right = anchor.Left + sz.Width <= wa.Right;
+            bool above = anchor.Top - sz.Height >= wa.Top || anchor.Bottom + sz.Height > wa.Bottom;
+            var at = new Point(right ? 0 : button.Width, above ? 0 : button.Height);
+            menu.Show(button, at, above ? (right ? ToolStripDropDownDirection.AboveRight : ToolStripDropDownDirection.AboveLeft)
+                                        : (right ? ToolStripDropDownDirection.BelowRight : ToolStripDropDownDirection.BelowLeft));
+        }
+
         static void KeepChildren(ToolStripDropDown dd)
         {
             foreach (var it in dd.Items.OfType<ToolStripDropDownItem>()) Keep(it);

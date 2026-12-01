@@ -402,13 +402,13 @@ After entering a cell this way, also select the cell of the new board that best 
         readonly Label lCell = new Label(), lPreview = new Label(), lModel = new Label(), lScale = new Label(), lAi = new Label(), lProvider = new Label();
         readonly PictureBox preview = new PictureBox();
         readonly ComboBox cModel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, cScale = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        readonly Button btEnhance = new Button(), btSave = new Button(), btEnter = new Button(), btSend = new Button(), btMic = new Button();
+        readonly Button btEnhance = new Button(), btSave = new Button(), btEnter = new Button();
         readonly ToolTip tips = new ToolTip();
         // ricerca su internet attiva: pallino verde accanto a "Assistente"
         readonly PictureBox webDot = new PictureBox { SizeMode = PictureBoxSizeMode.CenterImage, Visible = false, BackColor = Color.Transparent };
         readonly LinkLabel lnkSettings = new LinkLabel(), lnkHelp = new LinkLabel();
         readonly RichTextBox log = new RichTextBox();
-        readonly TextBox input = new TextBox();
+        AiInputBar ask;                 // domanda e pulsanti dell'assistente, come in CorbolPrompt
         readonly StatusStrip status = new StatusStrip();
         readonly ToolStripStatusLabel sText = new ToolStripStatusLabel(), sStop = new ToolStripStatusLabel();
         readonly ToolStripProgressBar sProgress = new ToolStripProgressBar();
@@ -546,41 +546,15 @@ After entering a cell this way, also select the cell of the new board that best 
             log.BackColor = Color.FromArgb(248, 248, 248);
             log.Font = new Font("Segoe UI", 9f);
             log.DetectUrls = false;
-            input.Multiline = true;
-            input.ScrollBars = ScrollBars.Vertical;
-            input.KeyDown += (s, e) =>
-            {
-                if (e.KeyCode == Keys.Enter && !e.Shift) { e.SuppressKeyPress = true; SendOrStop(); }
-            };
-            btSend.Click += delegate { SendOrStop(); };
-            btMic.Image = Glyphs.Make(Glyphs.Mic, S(18), Color.FromArgb(50, 50, 50));
-            btMic.Click += delegate { Dictate(); };
 
             side.Controls.AddRange(new Control[] { lCell, preview, lPreview, lModel, cModel, lScale, cScale, btEnhance, btSave, btEnter,
-                                                   lAi, webDot, lnkHelp, lnkSettings, lProvider, log, input, btMic, btSend });
+                                                   lAi, webDot, lnkHelp, lnkSettings, lProvider, log });
+            ask = new AiInputBar(side, S, tips);
+            ask.SendClicked += SendOrStop;
+            ask.NewChatClicked += NewChat;
+            ask.RunningChanged += LayoutSide;
             webDot.BringToFront();   // sopra l'etichetta "Assistente", che lo coprirebbe
             side.Resize += delegate { LayoutSide(); };
-        }
-
-        // Dettatura: si mette il cursore in fondo alla richiesta e si apre la dettatura vocale di Windows (Win+H),
-        // che scrive nella casella che ha il fuoco. Riconoscimento di Windows: CorbolImg non tocca il microfono.
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, int flags, IntPtr extra);
-
-        void Dictate()
-        {
-            input.Focus();
-            input.SelectionStart = input.TextLength;
-            if (input.TextLength > 0 && !char.IsWhiteSpace(input.Text[input.TextLength - 1])) input.AppendText(" ");
-            // Dopo che il fuoco è arrivato alla casella
-            BeginInvoke((Action)delegate
-            {
-                const byte LWin = 0x5B, H = 0x48;
-                const int KeyUp = 2;
-                keybd_event(LWin, 0, 0, IntPtr.Zero);
-                keybd_event(H, 0, 0, IntPtr.Zero);
-                keybd_event(H, 0, KeyUp, IntPtr.Zero);
-                keybd_event(LWin, 0, KeyUp, IntPtr.Zero);
-            });
         }
 
         void LayoutSide()
@@ -601,10 +575,8 @@ After entering a cell this way, also select the cell of the new board that best 
             y += S(24);
             lProvider.SetBounds(x, y, w, S(18)); y += S(22);
             int bottom = side.ClientSize.Height - side.Padding.Bottom;
-            btSend.SetBounds(x + w - S(80), bottom - S(30), S(80), S(30));
-            btMic.SetBounds(btSend.Left - S(38), bottom - S(30), S(32), S(30));
-            input.SetBounds(x, bottom - S(36) - S(58), w, S(58));
-            log.SetBounds(x, y, w, Math.Max(S(40), input.Top - S(6) - y));
+            int top = ask.Layout(x, w, bottom);
+            log.SetBounds(x, y, w, Math.Max(S(40), top - S(6) - y));
         }
 
         public void ApplyTexts()
@@ -623,7 +595,7 @@ After entering a cell this way, also select the cell of the new board that best 
             lnkSettings.Text = L.T("Impostazioni", "Settings");
             lnkHelp.Text = L.T("Comandi", "Commands");
             tips.SetToolTip(lnkHelp, L.T("Cosa puoi chiedere all'assistente, anche alla Blade Runner", "What you can ask the assistant, Blade Runner style too"));
-            tips.SetToolTip(btMic, L.T("Detta la richiesta (dettatura vocale di Windows, Win+H)", "Dictate the request (Windows voice typing, Win+H)"));
+            ask.ApplyTexts();
             sStop.Text = L.T("Annulla", "Cancel");
             cModel.Refresh();
             UpdateUi();
@@ -647,8 +619,7 @@ After entering a cell this way, also select the cell of the new board that best 
             btEnhance.Enabled = sel && (!Busy || (working && !aiRunning));
             btSave.Enabled = btEnter.Enabled = sel && !Busy;
             cModel.Enabled = cScale.Enabled = !Busy;
-            btSend.Text = aiRunning ? L.T("Stop", "Stop") : L.T("Invia", "Send");
-            btSend.Enabled = btMic.Enabled = has;
+            ask.Send.Enabled = has;
             lProvider.Text = AiSettings.Describe();
             bool web = AiSettings.WebActive;
             if (web && webDot.Image == null) webDot.Image = AiWeb.Dot(S(10));
@@ -820,8 +791,7 @@ After entering a cell this way, also select the cell of the new board that best 
                         int cols = Settings.Get("gridCols", 8), rows = Settings.Get("gridRows", 8);
                         board = new GridBoard { Image = bmp, Cols = Math.Max(1, Math.Min(26, cols)), Rows = Math.Max(1, Math.Min(50, rows)), SelCol = -1, SelRow = -1 };
                         ShowBoard();
-                        Log(L.T("Scrivi cosa vuoi fare, per esempio: «migliora F3 e salvalo», «dividi in 4×4 e zooma su B2», «trova la targa e rendila leggibile». Tutti i comandi, anche alla Blade Runner: Comandi, qui sopra, oppure scrivi ?.",
-                                "Write what you want to do, for example: \"enhance F3 and save it\", \"divide into 4×4 and zoom into B2\", \"find the plate and make it readable\". All the commands, Blade Runner style too: Commands, above, or type ?."), CAction);
+                        Welcome();
                     }));
                 }
                 catch { if (bmp != null) bmp.Dispose(); }
@@ -1273,13 +1243,13 @@ After entering a cell this way, also select the cell of the new board that best 
         {
             if (aiRunning) { if (cts != null) cts.Cancel(); return; }
             if (Busy || board == null) return;
-            string text = input.Text.Trim();
+            string text = ask.Input.Text.Trim();
             if (text.Length == 0) return;
             // «?», «aiuto», «comandi»: la guida dei comandi, senza chiedere all'assistente
             string word = text.ToLowerInvariant().TrimEnd('.', '!', '?');
             if (word.Length == 0 || new[] { "aiuto", "comandi", "help", "commands" }.Contains(word))
             {
-                input.Clear();
+                ask.Input.Clear();
                 ShowCommands();
                 return;
             }
@@ -1291,7 +1261,8 @@ After entering a cell this way, also select the cell of the new board that best 
                 ShowAiSettings();
                 return;
             }
-            input.Clear();
+            ask.Remember(text);
+            ask.Input.Clear();
             Log(text, CUser, true);
 
             string state = State(text);
@@ -1306,6 +1277,7 @@ After entering a cell this way, also select the cell of the new board that best 
             var token = cts.Token;
             aiRunning = true;
             SetStatus(L.F("{0} sta pensando...", "{0} is thinking...", ClaudeCodeProvider.DisplayNameOf(provider)));
+            ask.SetRunning(true, ClaudeCodeProvider.DisplayNameOf(provider));
             var cc = provider as ClaudeCodeProvider;
             if (cc != null && cc.Web)   // ricerche su internet: una riga grigia nel registro dell'assistente
                 cc.ToolUse = use => { string note = AiWeb.Note(use); Ui(delegate { if (aiRunning) Log(note, CAction); }); };
@@ -1342,6 +1314,7 @@ After entering a cell this way, also select the cell of the new board that best 
         {
             if (res.Cancelled) { EndAi(L.T("Interrotto.", "Stopped.")); return; }
             if (!res.Ok) { Log(res.Error, CError); EndAi(""); return; }
+            ask.Acting();
             history.Add(new AiMessage("user", msg.Text));    // l'immagine si manda solo con l'ultima richiesta
             history.Add(new AiMessage("assistant", res.Text));
             while (history.Count > 16) history.RemoveRange(0, 2);
@@ -1356,13 +1329,31 @@ After entering a cell this way, also select the cell of the new board that best 
             RunNext();
         }
 
+        void Welcome()
+        {
+            Log(L.T("Scrivi cosa vuoi fare, per esempio: «migliora F3 e salvalo», «dividi in 4×4 e zooma su B2», «trova la targa e rendila leggibile». Tutti i comandi, anche alla Blade Runner: Comandi, qui sopra, oppure scrivi ?.",
+                    "Write what you want to do, for example: \"enhance F3 and save it\", \"divide into 4×4 and zoom into B2\", \"find the plate and make it readable\". All the commands, Blade Runner style too: Commands, above, or type ?."), CAction);
+        }
+
         void EndAi(string statusText)
         {
             aiRunning = false;
+            ask.SetRunning(false, null);
             queue.Clear();
             SetStatus(statusText);
             UpdateUi();
-            input.Focus();
+            ask.Input.Focus();
+        }
+
+        // Nuova chat: l'assistente dimentica la conversazione; la scacchiera e i riquadri migliorati restano
+        void NewChat()
+        {
+            if (aiRunning && cts != null) cts.Cancel();
+            history.Clear();
+            results.Clear();
+            log.Clear();
+            Welcome();
+            ask.Input.Focus();
         }
 
         void Fail(string text)

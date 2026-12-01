@@ -159,8 +159,7 @@ How to draw well:
         readonly PictureBox webDot = new PictureBox { SizeMode = PictureBoxSizeMode.CenterImage, Visible = false, BackColor = Color.Transparent };
         readonly LinkLabel lnkSettings = new LinkLabel(), lnkHelp = new LinkLabel();
         readonly RichTextBox log = new RichTextBox();
-        readonly TextBox input = new TextBox();
-        readonly Button btSend = new Button(), btMic = new Button();
+        AiInputBar ask;                 // domanda e pulsanti dell'assistente, come in CorbolPrompt
         readonly ToolTip tips = new ToolTip();
         readonly StatusStrip status = new StatusStrip();
         readonly ToolStripStatusLabel sText = new ToolStripStatusLabel(), sInfo = new ToolStripStatusLabel(), sStop = new ToolStripStatusLabel();
@@ -217,8 +216,7 @@ How to draw well:
             if (resumed)
                 Log(L.T("Ho ripreso l'ultima immagine a cui stavi lavorando. Per ricominciare da capo: Nuova.",
                         "I picked up the last image you were working on. To start over: New."), CAction);
-            Log(L.T("Descrivi l'immagine che vuoi, per esempio: «un poster con un tramonto sul mare e una barca a vela», «il logo di una pasticceria, rosa e oro», «un biglietto di auguri con la scritta Buon compleanno Anna». Poi correggi a parole: «sole più grande», «sposta la barca a sinistra», «testo in corsivo». Tutti i comandi: Comandi, qui sopra, oppure scrivi ?.",
-                    "Describe the image you want, for example: \"a poster with a sunset at sea and a sailing boat\", \"a logo for a pastry shop, pink and gold\", \"a greeting card that says Happy birthday Anna\". Then fix it in words: \"bigger sun\", \"move the boat to the left\", \"italic text\". All the commands: Commands, above, or type ?."), CAction);
+            Welcome();
 
             FormClosing += (s, e) =>
             {
@@ -231,7 +229,7 @@ How to draw well:
                 Settings.Save();
             };
             FormClosed += delegate { if (rendered != null) rendered.Dispose(); rendered = null; };
-            Shown += delegate { input.Focus(); };
+            Shown += delegate { ask.Input.Focus(); };
         }
 
         int S(int v) { return (int)Math.Round(v * scale); }
@@ -303,13 +301,11 @@ How to draw well:
             log.BackColor = Color.FromArgb(248, 248, 248);
             log.Font = new Font("Segoe UI", 9f);
             log.DetectUrls = false;
-            input.Multiline = true;
-            input.ScrollBars = ScrollBars.Vertical;
-            input.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter && !e.Shift) { e.SuppressKeyPress = true; SendOrStop(); } };
-            btSend.Click += delegate { SendOrStop(); };
-            btMic.Image = Glyphs.Make(Glyphs.Mic, S(18), Color.FromArgb(50, 50, 50));
-            btMic.Click += delegate { VoiceTyping.Start(this, input); };
-            side.Controls.AddRange(new Control[] { lAi, webDot, lnkHelp, lnkSettings, lProvider, log, input, btMic, btSend });
+            side.Controls.AddRange(new Control[] { lAi, webDot, lnkHelp, lnkSettings, lProvider, log });
+            ask = new AiInputBar(side, S, tips);
+            ask.SendClicked += SendOrStop;
+            ask.NewChatClicked += NewChat;
+            ask.RunningChanged += LayoutSide;
             webDot.BringToFront();
             side.Resize += delegate { LayoutSide(); };
         }
@@ -324,10 +320,8 @@ How to draw well:
             y += S(24);
             lProvider.SetBounds(x, y, w, S(18)); y += S(24);
             int bottom = side.ClientSize.Height - side.Padding.Bottom;
-            btSend.SetBounds(x + w - S(80), bottom - S(30), S(80), S(30));
-            btMic.SetBounds(btSend.Left - S(38), bottom - S(30), S(32), S(30));
-            input.SetBounds(x, bottom - S(36) - S(76), w, S(76));
-            log.SetBounds(x, y, w, Math.Max(S(40), input.Top - S(6) - y));
+            int top = ask.Layout(x, w, bottom);
+            log.SetBounds(x, y, w, Math.Max(S(40), top - S(6) - y));
         }
 
         public void ApplyTexts()
@@ -358,7 +352,7 @@ How to draw well:
             lnkSettings.Text = L.T("Impostazioni", "Settings");
             lnkHelp.Text = L.T("Comandi", "Commands");
             tips.SetToolTip(lnkHelp, L.T("Cosa puoi chiedere all'assistente", "What you can ask the assistant"));
-            tips.SetToolTip(btMic, L.T("Detta la richiesta (dettatura vocale di Windows, Win+H)", "Dictate the request (Windows voice typing, Win+H)"));
+            ask.ApplyTexts();
             sStop.Text = L.T("Annulla", "Cancel");
             UpdateUi();
         }
@@ -371,7 +365,6 @@ How to draw well:
             bNew.Enabled = bUndo.Enabled = bRedo.Enabled = bSave.Enabled = bGrid.Enabled = nW.Enabled = nH.Enabled = bPresets.Enabled = !Busy;
             bUndo.Enabled &= undo.Count > 0;
             bRedo.Enabled &= redo.Count > 0;
-            btSend.Text = aiRunning ? L.T("Stop", "Stop") : L.T("Invia", "Send");
             lProvider.Text = AiSettings.Describe();
             bool web = AiSettings.WebActive;
             if (web && webDot.Image == null) webDot.Image = AiWeb.Dot(S(10));
@@ -494,6 +487,22 @@ How to draw well:
             version++;
             results.Add("the user pressed Redo");
             Render();
+        }
+
+        // Nuova chat: l'assistente dimentica la conversazione, l'immagine resta
+        void NewChat()
+        {
+            if (aiRunning && cts != null) cts.Cancel();
+            history.Clear();
+            log.Clear();
+            Welcome();
+            ask.Input.Focus();
+        }
+
+        void Welcome()
+        {
+            Log(L.T("Descrivi l'immagine che vuoi, per esempio: «un poster con un tramonto sul mare e una barca a vela», «il logo di una pasticceria, rosa e oro», «un biglietto di auguri con la scritta Buon compleanno Anna». Poi correggi a parole: «sole più grande», «sposta la barca a sinistra», «testo in corsivo». Tutti i comandi: Comandi, qui sopra, oppure scrivi ?.",
+                    "Describe the image you want, for example: \"a poster with a sunset at sea and a sailing boat\", \"a logo for a pastry shop, pink and gold\", \"a greeting card that says Happy birthday Anna\". Then fix it in words: \"bigger sun\", \"move the boat to the left\", \"italic text\". All the commands: Commands, above, or type ?."), CAction);
         }
 
         void NewScene()
@@ -693,12 +702,12 @@ How to draw well:
         {
             if (aiRunning) { if (cts != null) cts.Cancel(); return; }
             if (Busy) return;
-            string text = input.Text.Trim();
+            string text = ask.Input.Text.Trim();
             if (text.Length == 0) return;
             string word = text.ToLowerInvariant().TrimEnd('.', '!', '?');
             if (word.Length == 0 || new[] { "aiuto", "comandi", "help", "commands" }.Contains(word))
             {
-                input.Clear();
+                ask.Input.Clear();
                 ShowCommands();
                 return;
             }
@@ -710,7 +719,8 @@ How to draw well:
                 ShowAiSettings();
                 return;
             }
-            input.Clear();
+            ask.Remember(text);
+            ask.Input.Clear();
             Log(text, CUser, true);
 
             byte[] jpeg = null;
@@ -725,6 +735,7 @@ How to draw well:
             aiRunning = true;
             turnSaved = false;
             SetStatus(L.F("{0} sta disegnando...", "{0} is drawing...", ClaudeCodeProvider.DisplayNameOf(provider)));
+            ask.SetRunning(true, ClaudeCodeProvider.DisplayNameOf(provider));
             var cc = provider as ClaudeCodeProvider;
             if (cc != null && cc.Web)
                 cc.ToolUse = use => { string note = AiWeb.Note(use); Ui(delegate { if (aiRunning) Log(note, CAction); }); };
@@ -780,6 +791,7 @@ How to draw well:
         {
             if (res.Cancelled) { EndAi(L.T("Interrotto.", "Stopped.")); return; }
             if (!res.Ok) { Log(res.Error, CError); EndAi(""); return; }
+            ask.Acting();
             // nella cronologia la scena non serve (è già nello stato più recente): si tiene solo la richiesta
             string req = msg.Text;
             int ur = req.IndexOf("\n\nUser request:\n", StringComparison.Ordinal);
@@ -800,6 +812,7 @@ How to draw well:
         void EndAi(string statusText)
         {
             aiRunning = false;
+            ask.SetRunning(false, null);
             queue.Clear();
             bool changed = turnSaved;
             turnSaved = false;
@@ -812,7 +825,7 @@ How to draw well:
             }
             SetStatus(statusText);
             UpdateUi();
-            input.Focus();
+            ask.Input.Focus();
         }
 
         // Elementi nuovi: id unico, controllo del tipo
@@ -1016,8 +1029,8 @@ How to draw well:
                 switch (keyData)
                 {
                     case Keys.Control | Keys.S: SaveDialog(); return true;
-                    case Keys.Control | Keys.Z: if (inText && input.TextLength > 0) break; Undo(); return true;
-                    case Keys.Control | Keys.Y: case Keys.Control | Keys.Shift | Keys.Z: if (inText && input.TextLength > 0) break; Redo(); return true;
+                    case Keys.Control | Keys.Z: if (inText && ask.Input.TextLength > 0) break; Undo(); return true;
+                    case Keys.Control | Keys.Y: case Keys.Control | Keys.Shift | Keys.Z: if (inText && ask.Input.TextLength > 0) break; Redo(); return true;
                 }
             }
             if (keyData == Keys.Escape && cts != null && aiRunning) { cts.Cancel(); return true; }
