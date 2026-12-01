@@ -529,6 +529,8 @@ How to draw well:
         {
             Log(L.T("Descrivi l'immagine che vuoi, per esempio: «un poster con un tramonto sul mare e una barca a vela», «il logo di una pasticceria, rosa e oro», «un biglietto di auguri con la scritta Buon compleanno Anna». Poi correggi a parole: «sole più grande», «sposta la barca a sinistra», «testo in corsivo». Tutti i comandi: Comandi, qui sopra, oppure scrivi ?.",
                     "Describe the image you want, for example: \"a poster with a sunset at sea and a sailing boat\", \"a logo for a pastry shop, pink and gold\", \"a greeting card that says Happy birthday Anna\". Then fix it in words: \"bigger sun\", \"move the boat to the left\", \"italic text\". All the commands: Commands, above, or type ?."), CAction);
+            Log(L.T("Oppure modifica una foto: aprila nel visualizzatore e scegli Modifica con l'IA dal tasto destro (Ctrl+M). Titoli, frecce, cornici, ritocchi e ritaglio, senza toccare l'originale.",
+                    "Or edit a photo: open it in the viewer and choose Edit with AI from the right-click menu (Ctrl+M). Titles, arrows, frames, retouching and cropping, without touching the original."), CAction);
         }
 
         void NewScene()

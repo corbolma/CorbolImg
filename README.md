@@ -9,6 +9,13 @@
 </p>
 
 <p align="center">
+  <b>🔍 Come la macchina Esper di <i>Blade Runner</i>:</b> <i>«Zooma su B3. Migliora. Spostati a destra. Migliora ancora. Dammi una copia.»</i><br>
+  La <a href="#griglia-ia">Griglia IA</a> ingrandisce e ricostruisce i dettagli con l'IA, sul tuo PC, anche a voce.<br>
+  <b>🔍 Like the Esper machine in <i>Blade Runner</i>:</b> <i>"Zoom into B3. Enhance. Track right. Enhance again. Give me a hard copy."</i><br>
+  The <a href="#ai-grid">AI grid</a> zooms in and rebuilds details with AI, on your PC, by voice too.
+</p>
+
+<p align="center">
   <a href="https://github.com/corbolma/CorbolImg/releases/latest"><b>⬇ Scarica l'ultima versione</b></a> ·
   <a href="https://github.com/corbolma/CorbolImg/issues">Segnala un problema</a>
 </p>
@@ -42,6 +49,8 @@
 <p align="center"><img src="docs/convertitore.png" alt="CorbolImg: sei immagini da convertire in JPEG, ridotte e con il peso previsto" width="620"></p>
 
 ### Griglia IA
+> **Come in *Blade Runner*.** Deckard davanti alla macchina Esper: *«Zooma su B3. Migliora. Spostati a destra. Migliora ancora. Stop. Dammi una copia.»* Nella Griglia IA si può fare davvero, scrivendolo o dettandolo all'assistente: l'immagine si divide a scacchiera, si entra nei riquadri e l'IA ricostruisce i dettagli.
+
 Il pulsante **Griglia IA** (tasto **G**) divide l'immagine come una scacchiera: colonne A, B, C... e righe 1, 2, 3..., quindi ogni riquadro ha un nome (A1 è in alto a sinistra). Scegli il numero di colonne e righe, clicca un riquadro e:
 - **Migliora con IA**: lo ingrandisce ×2, ×3 o ×4 con [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), una rete neurale che ricostruisce i dettagli invece di sfocare. Modelli *Foto*, *Disegni e grafica* e *Veloce*. Gira **sul PC** con la scheda video (vanno bene anche le grafiche integrate Intel/AMD con driver Vulkan): le immagini non escono dal computer.
 - **Salva riquadro**: salva solo quel riquadro (la versione migliorata o ritoccata, se c'è), con un nome come `foto_F3_x4.png`.
@@ -134,6 +143,8 @@ CorbolImg non raccoglie dati e lavora solo sul tuo PC: le immagini non vengono m
 - From File Explorer: select the images → right-click → **Send to → CorbolImg** opens the converter directly.
 
 ### AI grid
+> **Like in *Blade Runner*.** Deckard at the Esper machine: *"Zoom into B3. Enhance. Track right. Enhance again. Stop. Give me a hard copy."* In the AI grid you can really do it, typing or dictating it to the assistant: the image is divided like a chessboard, you go into the tiles and AI rebuilds the details.
+
 The **AI grid** button (**G** key) divides the image like a chessboard: columns A, B, C... and rows 1, 2, 3..., so every tile has a name (A1 is top left). Choose the number of columns and rows, click a tile and:
 - **Enhance with AI**: enlarges it ×2, ×3 or ×4 with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), a neural network that reconstructs detail instead of blurring. Models *Photo*, *Drawings and graphics* and *Fast*. It runs **on your PC** on the graphics card (integrated Intel/AMD graphics with Vulkan drivers work too): images never leave the computer.
 - **Save tile**: saves only that tile (the enhanced or edited version, if there is one), with a name like `photo_F3_x4.png`.

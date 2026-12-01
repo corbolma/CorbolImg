@@ -260,6 +260,7 @@ To edit a photo =
 When you are done = 
 • "save as PNG" (in the Pictures folder), "save as SVG" (vector, scales up without losing quality)\n• "open it in the AI grid": to enhance or retouch details\n• Canvas size: Canvas and Sizes, in the top bar. Undo and Redo: Ctrl+Z and Ctrl+Y. = 
 Describe the image you want, for example: "a poster with a sunset at sea and a sailing boat", "a logo for a pastry shop, pink and gold", "a greeting card that says Happy birthday Anna". Then fix it in words: "bigger sun", "move the boat to the left", "italic text". All the commands: Commands, above, or type ?. = 
+Or edit a photo: open it in the viewer and choose Edit with AI from the right-click menu (Ctrl+M). Titles, arrows, frames, retouching and cropping, without touching the original. = 
 New image = 
 The Create pad has an unsaved image. Put it aside and edit the photo?\n\nIf you change your mind, Undo (Ctrl+Z) brings it back while the pad stays open. = 
 (edited) = 
