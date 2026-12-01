@@ -155,6 +155,7 @@ namespace CorbolImg
             list.DragDrop += OnDragDrop;
             list.SelectedIndexChanged += delegate { ShowPreview(); };
             list.DoubleClick += delegate { OpenSelected(); };
+            Menus.Setup(listMenu);
             list.ContextMenuStrip = listMenu;
             listMenu.Items.AddRange(new ToolStripItem[]
             {

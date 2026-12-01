@@ -51,9 +51,17 @@ Il pulsante **Griglia IA** (tasto **G**) divide l'immagine come una scacchiera: 
 
 **Comandi**: il link *Comandi* nel riquadro dell'assistente (o scrivere **?**) elenca cosa puoi chiedere per ingrandire e migliorare un riquadro. Si può anche fare **come in *Blade Runner*** (1982), quando Deckard esplora una foto con la macchina Esper dando ordini a voce: *«Zooma su B3. Migliora. Spostati a destra. Migliora ancora. Stop. Dammi una copia.»*, anche dettandolo.
 
-**Ritocchi** (chiedendoli all'assistente): luminosità, contrasto, saturazione, colori più caldi o freddi, livelli automatici (foto spente o con una dominante), bianco e nero, seppia, nitidezza, riduzione del rumore, sfocatura, pixel grossi (per coprire targhe e volti), rotazione o raddrizzamento di pochi gradi e specchio. Per esempio *«schiarisci B2 e aumenta un po' il contrasto»*, *«copri la targa in D4»*, *«raddrizza l'orizzonte»*. Si fanno sul PC senza scaricare niente, anche solo su una zona del riquadro, e si possono annullare uno alla volta (*«annulla l'ultimo ritocco di B2»*) o tutti (*«riporta B2 all'originale»*). I riquadri ritoccati compaiono nella scacchiera con il segno **R**, entrano nel salvataggio dell'immagine intera (oto_mod.png) e, se li fai dentro un riquadro aperto, tornando indietro passano al riquadro di partenza. Per ritoccare tutta la foto l'assistente usa una griglia 1×1.
+**Ritocchi** (chiedendoli all'assistente): luminosità, contrasto, saturazione, colori più caldi o freddi, livelli automatici (foto spente o con una dominante), bianco e nero, seppia, nitidezza, riduzione del rumore, sfocatura, pixel grossi (per coprire targhe e volti), rotazione o raddrizzamento di pochi gradi e specchio. Per esempio *«schiarisci B2 e aumenta un po' il contrasto»*, *«copri la targa in D4»*, *«raddrizza l'orizzonte»*. Si fanno sul PC senza scaricare niente, anche solo su una zona del riquadro, e si possono annullare uno alla volta (*«annulla l'ultimo ritocco di B2»*) o tutti (*«riporta B2 all'originale»*). I riquadri ritoccati compaiono nella scacchiera con il segno **R**, entrano nel salvataggio dell'immagine intera (foto_mod.png) e, se li fai dentro un riquadro aperto, tornando indietro passano al riquadro di partenza. Per ritoccare tutta la foto l'assistente usa una griglia 1×1.
 
 Real-ESRGAN non è incluso nell'installer: al primo miglioramento CorbolImg chiede il permesso e lo scarica dalla release ufficiale su GitHub (~45 MB, una sola volta), ne verifica lo SHA-256 e lo mette in `%LOCALAPPDATA%\CorbolImg\realesrgan` (la disinstallazione lo rimuove).
+
+### Crea con l'IA
+Il pulsante **Crea** (**Ctrl+N**, anche dal tasto destro o dalla finestra vuota) apre un pad per fare un'immagine **da zero** descrivendola all'assistente: *«un poster verticale con le montagne al tramonto e il titolo DOLOMITI»*, *«il logo di una gelateria, blu e bianco»*, *«un biglietto di auguri quadrato con la scritta Buon Natale»*. Poi la correggi a parole: *«sole più grande»*, *«sposta la barca a sinistra»*, *«testo in grassetto con un'ombra»*, *«annulla l'ultima modifica»*.
+- L'assistente non produce pixel: **disegna** descrivendo la scena (forme, curve, sfumature, trasparenze, sfocature, ombre e testo con i font di Windows), che CorbolImg disegna sul PC e gli rimanda a ogni richiesta, così vede il risultato e lo corregge. Va bene per poster, loghi, icone, biglietti, copertine, sfondi e illustrazioni in stile piatto o a strati; le foto realistiche no.
+- In alto: **Nuova**, **Annulla** e **Ripeti** (Ctrl+Z / Ctrl+Y; ogni risposta dell'assistente si annulla in un passo), dimensioni della **Tela** e **Formati** pronti (Full HD, storie, post quadrato, A4 a 300 dpi, 4K...).
+- **Salva** in PNG, JPEG, WebP o **SVG** (vettoriale: si ingrandisce senza perdere qualità). L'assistente salva da solo nella cartella Immagini se glielo chiedi.
+- **Griglia IA**: salva l'immagine e la apre nella Griglia IA, per migliorare o ritoccare i dettagli.
+- L'ultima creazione viene ripresa alla prossima apertura. Stesso assistente e stesse impostazioni della Griglia IA, con dettatura 🎤 e comandi (**?**).
 
 ### Formati letti
 CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR e, con le estensioni gratuite del Microsoft Store, anche **HEIC/HEIF** (foto di iPhone), **WebP**, **AVIF**, **JPEG XL** e i **RAW** delle fotocamere (CR2, CR3, NEF, ARW, DNG, ORF, RW2...). Se un'immagine non si apre, installa l'estensione corrispondente: *Estensioni immagine HEIF* (con *Estensioni video HEVC*), *Estensioni immagine WebP*, *Estensione video AV1*, *Raw Image Extension*.
@@ -69,6 +77,7 @@ CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR 
 | F11 · F · Esc | schermo intero | I | informazioni |
 | F5 | presentazione | Ctrl+W | chiudi |
 | G | griglia IA | Ctrl+V | incolla dagli appunti |
+| Ctrl+N | crea con l'IA | | |
 
 ### Installazione
 1. Scarica `CorbolImg-Setup-X.Y.Z.exe` dalle [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
@@ -90,7 +99,7 @@ build-installer.bat patch      :: incrementa la versione (1.0.0 -> 1.0.1) e crea
 ```
 
 ### Privacy
-CorbolImg non raccoglie dati e lavora solo sul tuo PC: le immagini non vengono mai inviate da nessuna parte. Le connessioni sono solo: il controllo degli aggiornamenti (`api.github.com`), quando lo chiedi o se attivi quello automatico; il download di Real-ESRGAN da GitHub, una volta e dopo la tua conferma; e, nella Griglia IA, le richieste all'**assistente** che hai scelto, che riceve il testo che scrivi e, se lo lasci attivo nelle impostazioni, la scacchiera ridotta (il miglioramento dei riquadri invece resta sul PC); il link della posizione GPS apre OpenStreetMap solo se ci clicchi. La dettatura (🎤) è quella di Windows: CorbolImg non accede al microfono, il riconoscimento vocale lo gestisce Windows secondo le sue impostazioni. I metadati (EXIF, posizione GPS...) **non** vengono copiati nei file convertiti.
+CorbolImg non raccoglie dati e lavora solo sul tuo PC: le immagini non vengono mai inviate da nessuna parte. Le connessioni sono solo: il controllo degli aggiornamenti (`api.github.com`), quando lo chiedi o se attivi quello automatico; il download di Real-ESRGAN da GitHub, una volta e dopo la tua conferma; e, nella Griglia IA, le richieste all'**assistente** che hai scelto, che riceve il testo che scrivi e, se lo lasci attivo nelle impostazioni, la scacchiera ridotta (il miglioramento dei riquadri invece resta sul PC); allo stesso modo, nel pad **Crea**, l'assistente riceve il testo, la scena che sta disegnando e, se lo lasci attivo, l'immagine ridotta; il link della posizione GPS apre OpenStreetMap solo se ci clicchi. La dettatura (🎤) è quella di Windows: CorbolImg non accede al microfono, il riconoscimento vocale lo gestisce Windows secondo le sue impostazioni. I metadati (EXIF, posizione GPS...) **non** vengono copiati nei file convertiti.
 
 ---
 
@@ -131,6 +140,14 @@ The **AI grid** button (**G** key) divides the image like a chessboard: columns 
 
 Real-ESRGAN is not included in the installer: on the first enhancement CorbolImg asks for permission and downloads it from the official GitHub release (~45 MB, once), verifies its SHA-256 and puts it in `%LOCALAPPDATA%\CorbolImg\realesrgan` (uninstalling removes it).
 
+### Create with AI
+The **Create** button (**Ctrl+N**, also from the right-click menu or the empty window) opens a pad to make an image **from scratch** by describing it to the assistant: *"a portrait poster with mountains at sunset and the title DOLOMITES"*, *"a logo for an ice cream shop, blue and white"*, *"a square greeting card that says Merry Christmas"*. Then you fix it in words: *"bigger sun"*, *"move the boat to the left"*, *"bold text with a shadow"*, *"undo the last change"*.
+- The assistant does not output pixels: it **draws** by describing the scene (shapes, curves, gradients, transparency, blur, shadows and text in Windows fonts), which CorbolImg renders on your PC and sends back with every request, so it sees the result and fixes it. Good for posters, logos, icons, cards, covers, backgrounds and flat or layered illustrations; not for realistic photos.
+- At the top: **New**, **Undo** and **Redo** (Ctrl+Z / Ctrl+Y; each assistant answer is undone in one step), **Canvas** size and ready-made **Sizes** (Full HD, stories, square post, A4 at 300 dpi, 4K...).
+- **Save** as PNG, JPEG, WebP or **SVG** (vector: it scales up without losing quality). The assistant saves to the Pictures folder by itself if you ask.
+- **AI grid**: saves the image and opens it in the AI grid, to enhance or retouch details.
+- The last creation is picked up the next time you open it. Same assistant and settings as the AI grid, with 🎤 dictation and commands (**?**).
+
 ### Formats it reads
 CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR and, with the free Microsoft Store extensions, also **HEIC/HEIF** (iPhone photos), **WebP**, **AVIF**, **JPEG XL** and camera **RAW** files (CR2, CR3, NEF, ARW, DNG, ORF, RW2...). If an image won't open, install the matching extension: *HEIF Image Extensions* (with *HEVC Video Extensions*), *WebP Image Extensions*, *AV1 Video Extension*, *Raw Image Extension*.
 
@@ -145,6 +162,7 @@ CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG
 | F11 · F · Esc | full screen | I | information |
 | F5 | slideshow | Ctrl+W | close |
 | G | AI grid | Ctrl+V | paste from the clipboard |
+| Ctrl+N | create with AI | | |
 
 ### Installation
 1. Download `CorbolImg-Setup-X.Y.Z.exe` from [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
@@ -166,7 +184,7 @@ build-installer.bat patch      :: bumps the version (1.0.0 -> 1.0.1) and builds 
 ```
 
 ### Privacy
-CorbolImg collects no data and works only on your PC: images are never sent anywhere. The only connections are: the update check (`api.github.com`), when you ask for it or if you turn on the automatic one; the Real-ESRGAN download from GitHub, once and after you confirm; and, in the AI grid, the requests to the **assistant** you chose, which gets the text you write and, if you leave it on in the settings, the reduced chessboard (tile enhancement stays on your PC); the GPS location link opens OpenStreetMap only if you click it. Dictation (🎤) is Windows' own: CorbolImg does not access the microphone, speech recognition is handled by Windows according to its settings. Metadata (EXIF, GPS location...) is **not** copied to converted files.
+CorbolImg collects no data and works only on your PC: images are never sent anywhere. The only connections are: the update check (`api.github.com`), when you ask for it or if you turn on the automatic one; the Real-ESRGAN download from GitHub, once and after you confirm; and, in the AI grid, the requests to the **assistant** you chose, which gets the text you write and, if you leave it on in the settings, the reduced chessboard (tile enhancement stays on your PC); likewise, in the **Create** pad, the assistant gets the text, the scene it is drawing and, if you leave it on, the reduced image; the GPS location link opens OpenStreetMap only if you click it. Dictation (🎤) is Windows' own: CorbolImg does not access the microphone, speech recognition is handled by Windows according to its settings. Metadata (EXIF, GPS location...) is **not** copied to converted files.
 
 **Translations are welcome**: adding a language is just a text file, no coding required — see [lang/README.md](lang/README.md).
 

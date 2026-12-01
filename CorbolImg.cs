@@ -104,6 +104,23 @@ namespace CorbolImg
             g.Show();
         }
 
+        // Pad Crea: una sola finestra, riportata davanti se è già aperta
+        static CreateForm creator;
+        public static void OpenCreate()
+        {
+            if (creator == null || creator.IsDisposed)
+            {
+                creator = new CreateForm();
+                Track(creator);
+                creator.Show();
+            }
+            else
+            {
+                if (creator.WindowState == FormWindowState.Minimized) creator.WindowState = FormWindowState.Normal;
+                creator.Activate();
+            }
+        }
+
         public static void OpenConverter(IEnumerable<string> paths)
         {
             if (converter == null || converter.IsDisposed)
@@ -127,6 +144,8 @@ namespace CorbolImg
                 if (c != null) c.ApplyTexts();
                 var g = f as GridForm;
                 if (g != null) g.ApplyTexts();
+                var cr = f as CreateForm;
+                if (cr != null) cr.ApplyTexts();
             }
         }
 
@@ -136,6 +155,66 @@ namespace CorbolImg
             var t = new Thread(work) { IsBackground = true };
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
+        }
+    }
+
+    // Menu a discesa e del tasto destro: stesso carattere di CorbolPrompt (Segoe UI 10) e sempre sullo schermo da cui si aprono.
+    // Con più schermi WinForms mette il menu sullo schermo dove ne cade la parte più grande, non su quello del pulsante:
+    // vicino al bordo tra due monitor menu e sottomenu finivano sull'altro schermo. Spostarli dopo l'apertura non serve
+    // (WinForms ignora la nuova posizione): si sceglie la direzione PRIMA che si aprano, in modo che ci stiano
+    // sullo schermo della voce da cui partono (destra o sinistra, sotto o sopra). Vale per i sottomenu di ogni livello.
+    static class Menus
+    {
+        public static readonly Font MenuFont = new Font("Segoe UI", 10f);
+        static readonly HashSet<ToolStripDropDown> menus = new HashSet<ToolStripDropDown>();
+        static readonly HashSet<ToolStripDropDownItem> items = new HashSet<ToolStripDropDownItem>();
+
+        // menu del tasto destro (ContextMenuStrip): carattere e sottomenu
+        public static void Setup(ToolStripDropDown dd)
+        {
+            dd.Font = MenuFont;
+            if (!menus.Add(dd)) return;
+            dd.Disposed += delegate { menus.Remove(dd); };
+            dd.Opened += delegate { KeepChildren(dd); };
+        }
+
+        // pulsante della barra con menu (o voce con sottomenu)
+        public static void Setup(ToolStripDropDownItem item)
+        {
+            item.DropDown.Font = MenuFont;
+            Keep(item);
+        }
+
+        static void KeepChildren(ToolStripDropDown dd)
+        {
+            foreach (var it in dd.Items.OfType<ToolStripDropDownItem>()) Keep(it);
+        }
+
+        static void Keep(ToolStripDropDownItem item)
+        {
+            if (!items.Add(item)) return;
+            item.Disposed += delegate { items.Remove(item); };
+            // registrato dopo chi riempie il menu all'apertura (es. "Apri in"): la misura è quella vera
+            item.DropDownOpening += delegate { ChooseDirection(item); };
+            item.DropDownOpened += delegate { KeepChildren(item.DropDown); };   // anche i sottomenu creati all'apertura
+        }
+
+        static void ChooseDirection(ToolStripDropDownItem item)
+        {
+            if (item.Owner == null) return;
+            var anchor = item.Owner.RectangleToScreen(item.Bounds);
+            var wa = Screen.FromRectangle(anchor).WorkingArea;
+            var sz = item.DropDown.GetPreferredSize(Size.Empty);
+            if (item.IsOnDropDown)
+                item.DropDownDirection = anchor.Right + sz.Width <= wa.Right || anchor.Left - sz.Width < wa.Left
+                    ? ToolStripDropDownDirection.Right : ToolStripDropDownDirection.Left;
+            else
+            {
+                bool right = anchor.Left + sz.Width <= wa.Right;
+                bool below = anchor.Bottom + sz.Height <= wa.Bottom || anchor.Top - sz.Height < wa.Top;
+                item.DropDownDirection = below ? (right ? ToolStripDropDownDirection.BelowRight : ToolStripDropDownDirection.BelowLeft)
+                                               : (right ? ToolStripDropDownDirection.AboveRight : ToolStripDropDownDirection.AboveLeft);
+            }
         }
     }
 

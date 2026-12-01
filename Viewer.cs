@@ -22,6 +22,8 @@ namespace CorbolImg
             Fit = '', Rotate = '', Delete = '', Info = '', FullScreen = '',
             SaveAs = '', Convert = '', More = '', Copy = '', Folder = '', Slideshow = '',
             Grid = '', Mic = '';
+        // pad Crea: pennello, nuova tela, annulla, ripeti
+        public const char Brush = '', New = '', Undo = '', Redo = '';
 
         static string font;
         static string Font
@@ -481,7 +483,7 @@ namespace CorbolImg
         readonly ToolStripButton bOpen = new ToolStripButton(), bPrev = new ToolStripButton(), bNext = new ToolStripButton(),
             bZoomOut = new ToolStripButton(), bFit = new ToolStripButton(), b100 = new ToolStripButton(), bZoomIn = new ToolStripButton(),
             bRotL = new ToolStripButton(), bRotR = new ToolStripButton(), bDelete = new ToolStripButton(),
-            bSaveAs = new ToolStripButton(), bInfo = new ToolStripButton(), bFull = new ToolStripButton(), bGrid = new ToolStripButton();
+            bSaveAs = new ToolStripButton(), bInfo = new ToolStripButton(), bFull = new ToolStripButton(), bGrid = new ToolStripButton(), bCreate = new ToolStripButton();
         readonly ToolStripSplitButton bConvert = new ToolStripSplitButton();
         readonly ToolStripDropDownButton bMore = new ToolStripDropDownButton();
         readonly ToolStripMenuItem cvThis = new ToolStripMenuItem(), cvFolder = new ToolStripMenuItem(), cvOpen = new ToolStripMenuItem();
@@ -493,7 +495,7 @@ namespace CorbolImg
         readonly ContextMenuStrip ctx = new ContextMenuStrip();
         readonly ToolStripMenuItem cSave = new ToolStripMenuItem(), cConvert = new ToolStripMenuItem(), cCopy = new ToolStripMenuItem(), cPaste = new ToolStripMenuItem(),
             cFolder = new ToolStripMenuItem(), cRotL = new ToolStripMenuItem(), cRotR = new ToolStripMenuItem(), cDelete = new ToolStripMenuItem(),
-            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem();
+            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem(), cCreate = new ToolStripMenuItem();
         // Immagine, informazioni, barra di stato
         readonly ImageCanvas canvas = new ImageCanvas();
         readonly Panel infoPanel = new Panel();
@@ -539,6 +541,7 @@ namespace CorbolImg
             canvas.Dock = DockStyle.Fill;
             canvas.BackColor = CanvasBack;
             canvas.ForeColor = Color.FromArgb(110, 110, 110);
+            Menus.Setup(ctx);
             canvas.ContextMenuStrip = ctx;
             canvas.AllowDrop = true;
             canvas.Navigate += d => Go(d);
@@ -615,7 +618,7 @@ namespace CorbolImg
             Glyph(bDelete, Glyphs.Delete); bDelete.Click += delegate { DeleteCurrent(); };
             foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, bZoomIn, bRotL, bRotR, bDelete })
                 b.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, b100, bZoomIn, bRotL, bRotR, bDelete, bSaveAs, bConvert, bInfo, bFull, bMore, bGrid })
+            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, b100, bZoomIn, bRotL, bRotR, bDelete, bSaveAs, bConvert, bInfo, bFull, bMore, bGrid, bCreate })
                 b.Padding = new Padding(S(4), S(2), S(4), S(2));
 
             // A destra (aggiunti da destra verso sinistra)
@@ -633,7 +636,8 @@ namespace CorbolImg
             });
             Glyph(bSaveAs, Glyphs.SaveAs); bSaveAs.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bSaveAs.Click += delegate { SaveAs(); };
             Glyph(bGrid, Glyphs.Grid); bGrid.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bGrid.Click += delegate { OpenGrid(); };
-            foreach (var b in new ToolStripItem[] { bMore, bFull, bInfo, bConvert, bSaveAs, bGrid })
+            Glyph(bCreate, Glyphs.Brush); bCreate.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; bCreate.Click += delegate { Program.OpenCreate(); };
+            foreach (var b in new ToolStripItem[] { bMore, bFull, bInfo, bConvert, bSaveAs, bGrid, bCreate })
                 b.Alignment = ToolStripItemAlignment.Right;
 
             // Menu "Altro"
@@ -657,8 +661,10 @@ namespace CorbolImg
                 Settings.Save();
                 if (v) Updater.Check(this, false);
             };
+            Menus.Setup(bMore);
+            Menus.Setup(bConvert);
             mUpdAvail.Visible = false;
-            mUpdAvail.Font = new Font(mUpdAvail.Font, FontStyle.Bold);
+            mUpdAvail.Font = new Font(Menus.MenuFont, FontStyle.Bold);
             Glyph(mFolder, Glyphs.Folder); Glyph(mCopy, Glyphs.Copy); Glyph(mSlideshow, Glyphs.Slideshow);
             mCopy.ShortcutKeyDisplayString = "Ctrl+C";
             mPaste.ShortcutKeyDisplayString = "Ctrl+V";
@@ -692,14 +698,15 @@ namespace CorbolImg
             {
                 bOpen, new ToolStripSeparator(), bPrev, bNext, new ToolStripSeparator(),
                 bZoomOut, bFit, b100, bZoomIn, new ToolStripSeparator(), bRotL, bRotR, new ToolStripSeparator(), bDelete,
-                bMore, bFull, bInfo, new ToolStripSeparator { Alignment = ToolStripItemAlignment.Right }, bConvert, bSaveAs, bGrid
+                bMore, bFull, bInfo, new ToolStripSeparator { Alignment = ToolStripItemAlignment.Right }, bConvert, bSaveAs, bGrid, bCreate
             });
         }
 
         void BuildContextMenu()
         {
             Glyph(cSave, Glyphs.SaveAs); Glyph(cConvert, Glyphs.Convert); Glyph(cCopy, Glyphs.Copy); Glyph(cFolder, Glyphs.Folder);
-            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid);
+            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid); Glyph(cCreate, Glyphs.Brush);
+            cCreate.ShortcutKeyDisplayString = "Ctrl+N";
             cGrid.ShortcutKeyDisplayString = "G";
             cSave.ShortcutKeyDisplayString = "Ctrl+S";
             cConvert.ShortcutKeyDisplayString = "Ctrl+E";
@@ -715,6 +722,7 @@ namespace CorbolImg
                 Mi(cSave, delegate { SaveAs(); }),
                 Mi(cConvert, delegate { ConvertThis(); }),
                 Mi(cGrid, delegate { OpenGrid(); }),
+                Mi(cCreate, delegate { Program.OpenCreate(); }),
                 Mi(cCopy, delegate { CopyCurrent(); }),
                 Mi(cPaste, delegate { Paste(); }),
                 Mi(cFolder, delegate { if (Current != null) Util.SelectInExplorer(Current); }),
@@ -796,6 +804,8 @@ namespace CorbolImg
             cvOpen.Text = L.T("Apri il convertitore", "Open the converter");
             bGrid.Text = L.T("Griglia IA", "AI grid");
             bGrid.ToolTipText = L.T("Dividi l'immagine a scacchiera e migliora i riquadri con l'IA (G)", "Divide the image into a grid and enhance tiles with AI (G)");
+            bCreate.Text = L.T("Crea", "Create");
+            bCreate.ToolTipText = L.T("Crea un'immagine da zero con l'assistente IA (Ctrl+N)", "Create an image from scratch with the AI assistant (Ctrl+N)");
             bInfo.ToolTipText = L.T("Informazioni sull'immagine (I)", "Image information (I)");
             bFull.ToolTipText = L.T("Schermo intero (F11)", "Full screen (F11)");
             bMore.ToolTipText = L.T("Altro", "More");
@@ -822,6 +832,7 @@ namespace CorbolImg
             cRotR.Text = L.T("Ruota a destra", "Rotate right");
             cDelete.Text = L.T("Sposta nel Cestino", "Move to Recycle Bin");
             cGrid.Text = L.T("Griglia IA...", "AI grid...");
+            cCreate.Text = L.T("Crea un'immagine con l'IA...", "Create an image with AI...");
             cInfo.Text = L.T("Informazioni", "Information");
             cFull.Text = L.T("Schermo intero", "Full screen");
             tips.SetToolTip(canvas, null);
@@ -963,7 +974,7 @@ namespace CorbolImg
             {
                 canvas.SetImage(null, false, false);
                 canvas.Message = folder != null ? L.T("Nessuna immagine in questa cartella.", "No images in this folder.")
-                                                : L.T("Apri un'immagine (Ctrl+O), incollala (Ctrl+V) o trascinala qui", "Open an image (Ctrl+O), paste it (Ctrl+V) or drag it here");
+                                                : L.T("Apri un'immagine (Ctrl+O), incollala (Ctrl+V) o trascinala qui\n\noppure creane una nuova con l'IA (Ctrl+N)", "Open an image (Ctrl+O), paste it (Ctrl+V) or drag it here\n\nor create a new one with AI (Ctrl+N)");
                 canvas.Invalidate();
                 Text = "CorbolImg";
                 cache.Want(new List<string>());
@@ -1438,6 +1449,7 @@ namespace CorbolImg
                 case Keys.Control | Keys.V: case Keys.Shift | Keys.Insert: Paste(); return true;
                 case Keys.Control | Keys.E: ConvertThis(); return true;
                 case Keys.G: OpenGrid(); return true;
+                case Keys.Control | Keys.N: Program.OpenCreate(); return true;
                 case Keys.Control | Keys.W: Close(); return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
