@@ -4,6 +4,7 @@
 //   - Claude Code: il programma installato sul PC, con l'abbonamento dell'utente (niente chiave API).
 //   - Claude: API Anthropic (POST /v1/messages), con la chiave dell'utente.
 //   - Compatibile OpenAI: POST <url>/chat/completions (OpenAI, OpenRouter, Ollama, LM Studio...), modello con visione.
+//   - Assistente locale: Ministral 3 o Qwen3.5 con llama-server sul PC, scaricati dall'app (AiLocal.cs).
 // Stesso schema di CorbolPad e CorbolIp. Niente SDK: HTTP e JSON a mano, con JavaScriptSerializer.
 // Compatibile con il compilatore csc di .NET Framework 4.x (C# 5).
 using System;
@@ -117,6 +118,7 @@ namespace CorbolImg
         protected abstract void AddHeaders(HttpWebRequest req);
         protected abstract Dictionary<string, object> Body(AiRequest r);
         protected abstract string TextFrom(object response, out string error);
+        public int TimeoutMs = 300000;   // senza streaming la risposta arriva tutta alla fine
 
         public AiResult Run(AiRequest r, CancellationToken cancel)
         {
@@ -135,7 +137,7 @@ namespace CorbolImg
                     req.Method = "POST";
                     req.ContentType = "application/json";
                     req.UserAgent = "CorbolImg/" + AppVersion.Text;
-                    req.Timeout = req.ReadWriteTimeout = 300000;
+                    req.Timeout = req.ReadWriteTimeout = TimeoutMs;
                     req.ServicePoint.Expect100Continue = false;
                     AddHeaders(req);
                     using (cancel.Register(delegate { try { req.Abort(); } catch { } }))
@@ -272,8 +274,18 @@ namespace CorbolImg
     class OpenAiProvider : AiHttpProvider
     {
         public string BaseUrl = "https://api.openai.com/v1", ApiKey, Model;
+        public string DisplayName;                    // es. "Assistente locale"; vuoto = ricavato dall'indirizzo
+        public int MaxTokens;                         // 0 = valore predefinito del servizio
+        public Dictionary<string, object> Extra;      // campi aggiuntivi del corpo (es. per llama-server)
 
-        public override string Name { get { try { return new Uri(BaseUrl).Host; } catch { return "OpenAI"; } } }
+        public override string Name
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(DisplayName)) return DisplayName;
+                try { return new Uri(BaseUrl).Host; } catch { return "OpenAI"; }
+            }
+        }
         protected override string Url { get { return BaseUrl.TrimEnd('/') + "/chat/completions"; } }
 
         protected override void AddHeaders(HttpWebRequest req)
@@ -297,7 +309,10 @@ namespace CorbolImg
                     };
                 msgs.Add(new Dictionary<string, object> { { "role", m.Role }, { "content", content } });
             }
-            return new Dictionary<string, object> { { "model", Model ?? "" }, { "messages", msgs } };
+            var b = new Dictionary<string, object> { { "model", Model ?? "" }, { "messages", msgs } };
+            if (MaxTokens > 0) b["max_tokens"] = MaxTokens;
+            if (Extra != null) foreach (var kv in Extra) b[kv.Key] = kv.Value;
+            return b;
         }
 
         protected override string TextFrom(object o, out string error)
@@ -607,7 +622,10 @@ namespace CorbolImg
     // Impostazioni dell'assistente in settings.txt (chiavi "ai.*")
     static class AiSettings
     {
-        public const string Claude = "claude", ClaudeCode = "claudecode", OpenAi = "openai";
+        public const string Claude = "claude", ClaudeCode = "claudecode", OpenAi = "openai", Local = "local";
+        // Assistente locale: modello del catalogo e variante di llama.cpp ("auto" = scheda video se c'è, "cpu")
+        public static string LocalModel { get { return Settings.Get("ai.local.model", AiCatalog.Recommended().Id); } set { Settings.Set("ai.local.model", value); } }
+        public static string LocalVariant { get { return Settings.Get("ai.local.variant", "auto"); } set { Settings.Set("ai.local.variant", value); } }
 
         public static string Provider { get { return Settings.Get("ai.provider", ClaudeCode); } set { Settings.Set("ai.provider", value); } }
         public static string ClaudeKey { get { return Secret.Unprotect(Settings.Get("ai.claude.key", "")); } set { Settings.Set("ai.claude.key", Secret.Protect(value)); } }
@@ -629,6 +647,11 @@ namespace CorbolImg
         public static IAiProvider Create(out string missing)
         {
             missing = null;
+            if (Provider == Local)
+            {
+                missing = LocalAi.NotReadyReason();
+                return missing == null ? LocalAi.Instance : null;
+            }
             if (Provider == Claude)
             {
                 string key = ClaudeKey;
@@ -647,6 +670,7 @@ namespace CorbolImg
 
         public static string Describe()
         {
+            if (Provider == Local) return L.T("Assistente locale", "Local assistant") + " · " + LocalAi.ConfiguredModel().Name;
             if (Provider == Claude) return "Claude API · " + ClaudeModel;
             if (Provider == OpenAi) return (OpenAiModel.Length > 0 ? OpenAiModel : "OpenAI") + " · " + OpenAiUrl;
             return "Claude Code" + (ClaudeCodeModel.Length > 0 ? " · " + ClaudeCodeModel : "") + " · " + (ClaudeCodeProvider.AccountEmail(ClaudeCodeConfig) ?? L.T("login non fatto", "not logged in"));
@@ -700,7 +724,16 @@ namespace CorbolImg
     // e ogni riga messa sotto la precedente in base all'altezza vera dei testi (che cambia con DPI e lingua).
     class AiSettingsForm : Form
     {
-        readonly RadioButton rCode = new RadioButton(), rClaude = new RadioButton(), rOpen = new RadioButton();
+        readonly RadioButton rCode = new RadioButton(), rClaude = new RadioButton(), rOpen = new RadioButton(), rLocal = new RadioButton();
+        // assistente locale: modello, scheda video, stato del download
+        readonly ComboBox cLocalModel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        readonly CheckBox chGpu = new CheckBox();
+        readonly Label lLocal = new Label { AutoSize = false, ForeColor = Color.DimGray };
+        readonly Button btDownload = new Button();
+        readonly ProgressBar bar = new ProgressBar { Maximum = 1000, Visible = false };
+        readonly LinkLabel lnkRemove = new LinkLabel { AutoSize = true, Visible = false };
+        readonly AiDownloader downloader = new AiDownloader();
+        static readonly Color OkColor = Color.FromArgb(21, 128, 61);
         readonly ComboBox cCodeModel = new ComboBox(), cClaudeModel = new ComboBox();
         readonly ComboBox cCodeAccount = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         readonly List<string> accountDirs = new List<string>();   // cartella di ogni voce di cCodeAccount ("" = predefinito)
@@ -729,8 +762,8 @@ namespace CorbolImg
             var intro = new Label
             {
                 AutoSize = true, MaximumSize = new Size(width - 2 * left, 0), ForeColor = Color.DimGray,
-                Text = L.T("L'assistente legge le tue richieste e comanda Real-ESRGAN (che gira sul PC). Il miglioramento dei riquadri resta locale; all'assistente vanno solo il testo e, se lo permetti, la scacchiera ridotta. Con Claude Code, se lo permetti, può anche cercare su internet.",
-                           "The assistant reads your requests and drives Real-ESRGAN (which runs on this PC). Enhancing tiles stays local; the assistant only gets your text and, if you allow it, a reduced view of the grid. With Claude Code, if you allow it, it can also search the internet.")
+                Text = L.T("L'assistente legge le tue richieste e comanda Real-ESRGAN (che gira sul PC). Il miglioramento dei riquadri resta locale; all'assistente vanno solo il testo e, se lo permetti, la scacchiera ridotta. Con Claude Code, se lo permetti, può anche cercare su internet. Con l'assistente locale non esce nulla dal PC.",
+                           "The assistant reads your requests and drives Real-ESRGAN (which runs on this PC). Enhancing tiles stays local; the assistant only gets your text and, if you allow it, a reduced view of the grid. With Claude Code, if you allow it, it can also search the internet. With the local assistant nothing leaves this PC.")
             };
             rCode.Text = L.T("Claude Code (abbonamento Claude, nessuna chiave)", "Claude Code (Claude subscription, no key)");
             cCodeModel.Items.Add(L.T("(predefinito)", "(default)")); cCodeModel.Items.AddRange(ClaudeCodeProvider.Models);
@@ -738,7 +771,9 @@ namespace CorbolImg
             cClaudeModel.Items.AddRange(ClaudeProvider.Models);
             rOpen.Text = L.T("Compatibile OpenAI (OpenAI, OpenRouter, Ollama, LM Studio...)", "OpenAI-compatible (OpenAI, OpenRouter, Ollama, LM Studio...)");
             chImage.Text = L.T("Mostra all'assistente la scacchiera (immagine ridotta con la griglia)", "Show the assistant the grid (reduced image with the grid)");
-            foreach (var c in new ButtonBase[] { rCode, rClaude, rOpen, chImage }) { c.AutoSize = true; c.MaximumSize = new Size(width - 2 * left, 0); }
+            rLocal.Text = L.T("Assistente locale sul PC: gratis, i dati non escono", "Local assistant on this PC: free, data stays here");
+            chGpu.Text = L.T("Usa la scheda video (più veloce)", "Use the graphics card (faster)");
+            foreach (var c in new ButtonBase[] { rCode, rClaude, rOpen, rLocal, chGpu, chImage }) { c.AutoSize = true; c.MaximumSize = new Size(width - 2 * left, 0); }
             Controls.Add(intro);
 
             int y = S(14);
@@ -801,6 +836,40 @@ namespace CorbolImg
             row(L.T("Indirizzo:", "Address:"), tUrl, fieldW);
             row(L.T("Chiave API:", "API key:"), tKey, fieldW);
             row(L.T("Modello:", "Model:"), tModel, shortW);
+            y += S(10);
+            // assistente locale: si scarica una volta sola, poi gira sul PC senza chiavi né internet
+            option(rLocal);
+            var lLocalNote = new Label
+            {
+                Text = L.T("Ministral 3 (Mistral AI) o Qwen3.5 (Alibaba) con llama.cpp, che vedono le immagini. Più lento e meno preciso di Claude: va bene per la Griglia IA e per disegni semplici. Serve un PC con almeno 16 GB di RAM.",
+                           "Ministral 3 (Mistral AI) or Qwen3.5 (Alibaba) with llama.cpp, which can see images. Slower and less precise than Claude: fine for the AI grid and simple drawings. Needs a PC with at least 16 GB of RAM."),
+                AutoSize = true, MaximumSize = new Size(width - indent - left, 0), ForeColor = Color.DimGray
+            };
+            lLocalNote.Location = new Point(indent, y);
+            Controls.Add(lLocalNote);
+            y += lLocalNote.PreferredSize.Height + S(6);
+            foreach (var m in AiCatalog.Models)
+                cLocalModel.Items.Add(m.Name + " · " + AiDownloader.FormatBytes(m.TotalSize) + (m == AiCatalog.Recommended() ? " · " + L.T("consigliato", "recommended") : ""));
+            row(L.T("Modello:", "Model:"), cLocalModel, fieldW);
+            chGpu.Location = new Point(indent, y);
+            Controls.Add(chGpu);
+            new ToolTip().SetToolTip(chGpu, L.T("Se la scheda video dà problemi, l'assistente passa da solo al processore.", "If the graphics card fails, the assistant switches to the processor on its own."));
+            y += chGpu.PreferredSize.Height + S(4);
+            lLocal.Location = new Point(indent, y); lLocal.Size = new Size(width - indent - left, S(48));
+            Controls.Add(lLocal);
+            y += S(50);
+            btDownload.Text = L.T("Scarica", "Download");
+            btDownload.Location = new Point(indent, y); btDownload.Size = new Size(S(110), S(28));
+            bar.Location = new Point(indent + S(120), y + S(9)); bar.Size = new Size(width - indent - S(120) - left, S(10));
+            lnkRemove.Location = new Point(indent + S(120), y + S(6));
+            Controls.Add(btDownload); Controls.Add(bar); Controls.Add(lnkRemove);
+            y += S(38);
+            btDownload.Click += delegate { StartDownload(); };
+            lnkRemove.LinkClicked += delegate { RemoveFiles(); };
+            downloader.Progress += st => { try { BeginInvoke((Action)(() => OnProgress(st))); } catch { } };
+            cLocalModel.SelectedIndexChanged += delegate { UpdateLocal(); };
+            chGpu.CheckedChanged += delegate { UpdateLocal(); };
+            FormClosing += delegate { if (downloader.Busy) downloader.Cancel(); };   // riprende da dove era arrivato la prossima volta
             y += S(12);
             chImage.Location = new Point(left, y);
             Controls.Add(chImage);
@@ -817,7 +886,10 @@ namespace CorbolImg
             ClientSize = new Size(width, y + S(30) + S(14));
 
             string p = AiSettings.Provider;
-            rCode.Checked = p == AiSettings.ClaudeCode; rClaude.Checked = p == AiSettings.Claude; rOpen.Checked = p == AiSettings.OpenAi;
+            rCode.Checked = p == AiSettings.ClaudeCode; rClaude.Checked = p == AiSettings.Claude; rOpen.Checked = p == AiSettings.OpenAi; rLocal.Checked = p == AiSettings.Local;
+            cLocalModel.SelectedIndex = Math.Max(0, Array.IndexOf(AiCatalog.Models, LocalAi.ConfiguredModel()));
+            chGpu.Checked = AiSettings.LocalVariant != "cpu";
+            UpdateLocal();
             string cm = AiSettings.ClaudeCodeModel;
             if (cm.Length == 0) cCodeModel.SelectedIndex = 0; else cCodeModel.Text = cm;
             FillAccounts(AiSettings.ClaudeCodeConfig);
@@ -897,9 +969,90 @@ namespace CorbolImg
             }
         }
 
+        // ---------- assistente locale ----------
+
+        AiModel SelectedModel() { return AiCatalog.Models[Math.Max(0, cLocalModel.SelectedIndex)]; }
+        string PackageVariant() { return chGpu.Checked ? "vulkan" : "cpu"; }
+
+        void UpdateLocal()
+        {
+            if (downloader.Busy) return;
+            var m = SelectedModel();
+            string v = PackageVariant();
+            bool model = AiDownloader.ModelReady(m);
+            bool llama = AiDownloader.LlamaReady(v) || (chGpu.Checked && AiDownloader.LlamaReady("cpu"));
+            string why = AiCatalog.Unsuitable(m);
+            bar.Visible = false;
+            if (model && llama)
+            {
+                string other = AiDownloader.LlamaFromOtherApp(v) ?? AiDownloader.LlamaFromOtherApp("cpu");
+                lLocal.Text = L.T("Pronto.", "Ready.") + (other != null ? " " + L.F("Usa llama.cpp già scaricato da {0}.", "Uses llama.cpp already downloaded by {0}.", other) : "");
+                lLocal.ForeColor = OkColor;
+                btDownload.Visible = false;
+            }
+            else
+            {
+                long need = AiDownloader.ModelMissingBytes(m) + (llama ? 0 : AiDownloader.LlamaSize(v));
+                lLocal.Text = why ?? (llama
+                    ? L.F("Da scaricare: {0} (modello da Hugging Face; llama.cpp c'è già). Si scarica una volta sola.",
+                          "To download: {0} (model from Hugging Face; llama.cpp is already here). Downloaded only once.", AiDownloader.FormatBytes(need))
+                    : L.F("Da scaricare: {0} (modello da Hugging Face, llama.cpp da GitHub). Si scarica una volta sola.",
+                          "To download: {0} (model from Hugging Face, llama.cpp from GitHub). Downloaded only once.", AiDownloader.FormatBytes(need)));
+                lLocal.ForeColor = why != null ? ErrColor : Color.DimGray;
+                btDownload.Visible = true;
+                btDownload.Text = L.T("Scarica", "Download");
+                btDownload.Enabled = why == null;
+            }
+            long used = AiDownloader.UsedBytes();
+            lnkRemove.Visible = used > 0;
+            lnkRemove.Left = btDownload.Visible ? btDownload.Right + S(10) : btDownload.Left;
+            lnkRemove.Text = L.F("Elimina i file scaricati ({0})", "Delete downloaded files ({0})", AiDownloader.FormatBytes(used));
+        }
+
+        void StartDownload()
+        {
+            if (downloader.Busy) { downloader.Cancel(); return; }   // il pulsante diventa "Interrompi"
+            btDownload.Text = L.T("Interrompi", "Stop");
+            bar.Visible = true; bar.Value = 0;
+            lnkRemove.Visible = false;
+            lLocal.ForeColor = Color.DimGray;
+            lLocal.Text = L.T("Avvio dello scaricamento…", "Starting the download…");
+            downloader.Start(SelectedModel(), PackageVariant());
+        }
+
+        void OnProgress(AiDownloadStatus st)
+        {
+            if (IsDisposed) return;
+            if (st.Finished)
+            {
+                UpdateLocal();
+                if (st.Error != null) { lLocal.Text = st.Error; lLocal.ForeColor = ErrColor; }
+                return;
+            }
+            string pct = st.Total > 0 ? " " + (st.Done * 100 / st.Total) + "% (" + AiDownloader.FormatBytes(st.Done) + " / " + AiDownloader.FormatBytes(st.Total) + ")" : "";
+            lLocal.Text = st.Text + pct;
+            lLocal.ForeColor = Color.DimGray;
+            bar.Style = st.Total > 0 ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            if (st.Total > 0) bar.Value = (int)Math.Min(1000, st.Done * 1000 / st.Total);
+        }
+
+        void RemoveFiles()
+        {
+            if (MessageBox.Show(this, L.F("Eliminare i file dell'assistente locale scaricati da CorbolImg ({0})? Si potranno riscaricare. Quelli delle altre app Corbol restano.",
+                                          "Delete the local assistant files downloaded by CorbolImg ({0})? They can be downloaded again. Those of the other Corbol apps stay.", AiDownloader.FormatBytes(AiDownloader.UsedBytes())),
+                                "CorbolImg", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            LocalAi.Instance.Stop();
+            AiDownloader.RemoveAll();
+            UpdateLocal();
+        }
+
         void SaveAll()
         {
-            AiSettings.Provider = rClaude.Checked ? AiSettings.Claude : rOpen.Checked ? AiSettings.OpenAi : AiSettings.ClaudeCode;
+            AiSettings.Provider = rLocal.Checked ? AiSettings.Local : rClaude.Checked ? AiSettings.Claude : rOpen.Checked ? AiSettings.OpenAi : AiSettings.ClaudeCode;
+            AiSettings.LocalModel = SelectedModel().Id;
+            AiSettings.LocalVariant = chGpu.Checked ? "auto" : "cpu";
+            if (AiSettings.Provider != AiSettings.Local) LocalAi.Instance.Stop();   // libera la memoria
+            else LocalAi.Crashes = 0;                                               // scelta di nuovo: si riprova
             AiSettings.ClaudeCodeModel = cCodeModel.SelectedIndex == 0 ? "" : cCodeModel.Text.Trim();
             AiSettings.ClaudeCodeConfig = SelectedAccount();
             AiSettings.ClaudeKey = tClaudeKey.Text.Trim();

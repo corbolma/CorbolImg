@@ -249,7 +249,7 @@ namespace CorbolImg.Setup
             catch { }
             try
             {
-                // Real-ESRGAN scaricato dalla Griglia IA
+                // Real-ESRGAN scaricato dalla Griglia IA e assistente locale (modello e llama.cpp, in ai)
                 string engine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorbolImg");
                 if (Directory.Exists(engine)) Directory.Delete(engine, true);
             }
