@@ -185,6 +185,43 @@ namespace CorbolImg
             dd.Opened += delegate { KeepChildren(dd); };
         }
 
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+
+        // La finestra in primo piano è di questa app (anche un menu o un tooltip)? No = si è passati a un'altra applicazione
+        static bool ForegroundIsThisApp()
+        {
+            IntPtr h = GetForegroundWindow();
+            if (h == IntPtr.Zero) return true;
+            int pid;
+            GetWindowThreadProcessId(h, out pid);
+            return pid == Process.GetCurrentProcess().Id;
+        }
+
+        // Menu dei pulsanti della barra (⋯, Converti, Crea): spostando il mouse (su un altro pulsante, sull'immagine...)
+        // WinForms li chiudeva per vari motivi (focus, "menu mode" della barra, tooltip). Restano aperti finché non c'è
+        // un gesto vero: un clic (di nuovo sul pulsante, su una voce o altrove), un tasto (Esc) o il passaggio a
+        // un'altra applicazione. Passando su un altro pulsante a menu non se ne apre un secondo sopra al primo.
+        public static void Sticky(params ToolStripDropDownItem[] buttons)
+        {
+            var dds = buttons.Select(b => b.DropDown).ToArray();
+            foreach (var dd in dds)
+            {
+                var self = dd;
+                dd.Closing += (s, e) =>
+                {
+                    if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked || e.CloseReason == ToolStripDropDownCloseReason.Keyboard) return;
+                    if (Control.MouseButtons != MouseButtons.None) return;
+                    if (!ForegroundIsThisApp()) return;
+                    e.Cancel = true;
+                };
+                dd.Opening += (s, e) =>
+                {
+                    if (Control.MouseButtons == MouseButtons.None && dds.Any(o => o != self && o.Visible)) e.Cancel = true;
+                };
+            }
+        }
+
         // pulsante della barra con menu (o voce con sottomenu)
         public static void Setup(ToolStripDropDownItem item)
         {

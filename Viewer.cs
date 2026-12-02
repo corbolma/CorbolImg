@@ -22,6 +22,7 @@ namespace CorbolImg
             Fit = '', Rotate = '', Delete = '', Info = '', FullScreen = '',
             SaveAs = '', Convert = '', More = '', Copy = '', Folder = '', Slideshow = '',
             Grid = '', Mic = '';
+        public const char Print = '\uE749';
         // pad Crea: pennello, nuova tela, annulla, ripeti
         public const char History = '';   // domande recenti dell'assistente
         public const char Brush ='', New = '', Undo = '', Redo = '';
@@ -483,7 +484,7 @@ namespace CorbolImg
         readonly ToolStrip bar = new ToolStrip();
         readonly ToolStripButton bOpen = new ToolStripButton(), bPrev = new ToolStripButton(), bNext = new ToolStripButton(),
             bZoomOut = new ToolStripButton(), bFit = new ToolStripButton(), b100 = new ToolStripButton(), bZoomIn = new ToolStripButton(),
-            bRotL = new ToolStripButton(), bRotR = new ToolStripButton(), bDelete = new ToolStripButton(),
+            bRotL = new ToolStripButton(), bRotR = new ToolStripButton(), bDelete = new ToolStripButton(), bPrint = new ToolStripButton(),
             bSaveAs = new ToolStripButton(), bInfo = new ToolStripButton(), bFull = new ToolStripButton(), bGrid = new ToolStripButton();
         // Crea: clic = immagine nuova; freccia = nuova o modifica di quella mostrata
         readonly ToolStripSplitButton bCreate = new ToolStripSplitButton();
@@ -494,13 +495,13 @@ namespace CorbolImg
         readonly ToolStripMenuItem mUpdAvail = new ToolStripMenuItem(), mFolder = new ToolStripMenuItem(), mCopy = new ToolStripMenuItem(), mPaste = new ToolStripMenuItem(),
             mSlideshow = new ToolStripMenuItem(), mDefault = new ToolStripMenuItem(), mLang = new ToolStripMenuItem(), mCheckUpd = new ToolStripMenuItem(),
             mAutoUpd = new ToolStripMenuItem(), mSite = new ToolStripMenuItem(), mAbout = new ToolStripMenuItem(),
-            mWelcome = new ToolStripMenuItem(), mGuide = new ToolStripMenuItem();
+            mWelcome = new ToolStripMenuItem(), mGuide = new ToolStripMenuItem(), mPrint = new ToolStripMenuItem();
         readonly List<ToolStripMenuItem> miLang = new List<ToolStripMenuItem>();
         // Menu del tasto destro
         readonly ContextMenuStrip ctx = new ContextMenuStrip();
         readonly ToolStripMenuItem cSave = new ToolStripMenuItem(), cConvert = new ToolStripMenuItem(), cCopy = new ToolStripMenuItem(), cPaste = new ToolStripMenuItem(),
             cFolder = new ToolStripMenuItem(), cRotL = new ToolStripMenuItem(), cRotR = new ToolStripMenuItem(), cDelete = new ToolStripMenuItem(),
-            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem(), cCreate = new ToolStripMenuItem(), cEditAi = new ToolStripMenuItem();
+            cInfo = new ToolStripMenuItem(), cFull = new ToolStripMenuItem(), cGrid = new ToolStripMenuItem(), cCreate = new ToolStripMenuItem(), cEditAi = new ToolStripMenuItem(), cPrint = new ToolStripMenuItem();
         // Immagine, informazioni, barra di stato
         readonly ImageCanvas canvas = new ImageCanvas();
         readonly Panel infoPanel = new Panel();
@@ -622,9 +623,10 @@ namespace CorbolImg
             Glyph(bRotL, Glyphs.Rotate, true); bRotL.Click += delegate { Rotate(-1); };
             Glyph(bRotR, Glyphs.Rotate); bRotR.Click += delegate { Rotate(1); };
             Glyph(bDelete, Glyphs.Delete); bDelete.Click += delegate { DeleteCurrent(); };
-            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, bZoomIn, bRotL, bRotR, bDelete })
+            Glyph(bPrint, Glyphs.Print); bPrint.Click += delegate { PrintCurrent(); };
+            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, bZoomIn, bRotL, bRotR, bDelete, bPrint })
                 b.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, b100, bZoomIn, bRotL, bRotR, bDelete, bSaveAs, bConvert, bInfo, bFull, bMore, bGrid, bCreate })
+            foreach (var b in new ToolStripItem[] { bOpen, bPrev, bNext, bZoomOut, bFit, b100, bZoomIn, bRotL, bRotR, bDelete, bPrint, bSaveAs, bConvert, bInfo, bFull, bMore, bGrid, bCreate })
                 b.Padding = new Padding(S(4), S(2), S(4), S(2));
 
             // A destra (aggiunti da destra verso sinistra)
@@ -674,11 +676,14 @@ namespace CorbolImg
             };
             Menus.Setup(bMore);
             Menus.Setup(bConvert);
+            Menus.Sticky(bMore, bConvert, bCreate);
             mUpdAvail.Visible = false;
             mUpdAvail.Font = new Font(Menus.MenuFont, FontStyle.Bold);
             Glyph(mFolder, Glyphs.Folder); Glyph(mCopy, Glyphs.Copy); Glyph(mSlideshow, Glyphs.Slideshow);
             mCopy.ShortcutKeyDisplayString = "Ctrl+C";
             mPaste.ShortcutKeyDisplayString = "Ctrl+V";
+            mPrint.ShortcutKeyDisplayString = "Ctrl+P";
+            Glyph(mPrint, Glyphs.Print);
             mSlideshow.ShortcutKeyDisplayString = "F5";
             bMore.DropDownItems.AddRange(new ToolStripItem[]
             {
@@ -686,6 +691,7 @@ namespace CorbolImg
                 Mi(mFolder, delegate { if (Current != null) Util.SelectInExplorer(Current); }),
                 Mi(mCopy, delegate { CopyCurrent(); }),
                 Mi(mPaste, delegate { Paste(); }),
+                Mi(mPrint, delegate { PrintCurrent(); }),
                 Mi(mSlideshow, delegate { StartSlideshow(); }),
                 new ToolStripSeparator(),
                 Mi(mDefault, delegate { SetAsDefault(); }),
@@ -703,7 +709,7 @@ namespace CorbolImg
             {
                 mAutoUpd.Checked = Settings.Get("autoUpdate", false);
                 foreach (var m in miLang) m.Checked = (string)m.Tag == L.Setting;
-                mFolder.Enabled = mCopy.Enabled = Current != null;
+                mFolder.Enabled = mCopy.Enabled = mPrint.Enabled = Current != null;
                 mPaste.Enabled = ClipboardImages.Available();
                 mSlideshow.Enabled = files.Count > 1;
             };
@@ -711,7 +717,7 @@ namespace CorbolImg
             bar.Items.AddRange(new ToolStripItem[]
             {
                 bOpen, new ToolStripSeparator(), bPrev, bNext, new ToolStripSeparator(),
-                bZoomOut, bFit, b100, bZoomIn, new ToolStripSeparator(), bRotL, bRotR, new ToolStripSeparator(), bDelete,
+                bZoomOut, bFit, b100, bZoomIn, new ToolStripSeparator(), bRotL, bRotR, new ToolStripSeparator(), bPrint, bDelete,
                 bMore, bFull, bInfo, new ToolStripSeparator { Alignment = ToolStripItemAlignment.Right }, bConvert, bSaveAs, bGrid, bCreate
             });
         }
@@ -719,7 +725,8 @@ namespace CorbolImg
         void BuildContextMenu()
         {
             Glyph(cSave, Glyphs.SaveAs); Glyph(cConvert, Glyphs.Convert); Glyph(cCopy, Glyphs.Copy); Glyph(cFolder, Glyphs.Folder);
-            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid); Glyph(cCreate, Glyphs.Brush); Glyph(cEditAi, Glyphs.Brush);
+            Glyph(cRotL, Glyphs.Rotate, true); Glyph(cRotR, Glyphs.Rotate); Glyph(cDelete, Glyphs.Delete); Glyph(cInfo, Glyphs.Info); Glyph(cFull, Glyphs.FullScreen); Glyph(cGrid, Glyphs.Grid); Glyph(cCreate, Glyphs.Brush); Glyph(cEditAi, Glyphs.Brush); Glyph(cPrint, Glyphs.Print);
+            cPrint.ShortcutKeyDisplayString = "Ctrl+P";
             cEditAi.ShortcutKeyDisplayString = "Ctrl+M";
             cCreate.ShortcutKeyDisplayString = "Ctrl+N";
             cGrid.ShortcutKeyDisplayString = "G";
@@ -741,6 +748,7 @@ namespace CorbolImg
                 Mi(cCreate, delegate { Program.OpenCreate(); }),
                 Mi(cCopy, delegate { CopyCurrent(); }),
                 Mi(cPaste, delegate { Paste(); }),
+                Mi(cPrint, delegate { PrintCurrent(); }),
                 Mi(cFolder, delegate { if (Current != null) Util.SelectInExplorer(Current); }),
                 Corbol.Link.OpenInMenu(() => Current != null ? new[] { Current } : null),
                 new ToolStripSeparator(),
@@ -755,7 +763,7 @@ namespace CorbolImg
             ctx.Opening += (s, e) =>
             {
                 bool has = Current != null;
-                foreach (var m in new[] { cSave, cConvert, cCopy, cFolder, cRotL, cRotR, cDelete, cGrid, cEditAi }) m.Enabled = has;
+                foreach (var m in new[] { cSave, cConvert, cCopy, cPrint, cFolder, cRotL, cRotR, cDelete, cGrid, cEditAi }) m.Enabled = has;
                 cPaste.Enabled = ClipboardImages.Available();
                 cInfo.Checked = infoPanel.Visible;
                 cFull.Checked = fullScreen;
@@ -810,6 +818,7 @@ namespace CorbolImg
             bRotL.ToolTipText = L.T("Ruota a sinistra (Shift+R)", "Rotate left (Shift+R)");
             bRotR.ToolTipText = L.T("Ruota a destra (R)", "Rotate right (R)");
             bDelete.ToolTipText = L.T("Sposta nel Cestino (Canc)", "Move to Recycle Bin (Del)");
+            bPrint.ToolTipText = L.T("Stampa (Ctrl+P)", "Print (Ctrl+P)");
             bSaveAs.Text = L.T("Salva come", "Save as");
             bSaveAs.ToolTipText = L.T("Salva in un altro formato (Ctrl+S)", "Save in another format (Ctrl+S)");
             bConvert.Text = L.T("Converti", "Convert");
@@ -832,6 +841,7 @@ namespace CorbolImg
             mFolder.Text = L.T("Mostra in Esplora file", "Show in File Explorer");
             mCopy.Text = L.T("Copia", "Copy");
             mPaste.Text = L.T("Incolla", "Paste");
+            mPrint.Text = L.T("Stampa...", "Print...");
             mSlideshow.Text = L.T("Presentazione", "Slideshow");
             mDefault.Text = L.T("Imposta come visualizzatore predefinito...", "Set as default image viewer...");
             mLang.Text = "Lingua / Language";
@@ -847,6 +857,7 @@ namespace CorbolImg
             cConvert.Text = L.T("Converti...", "Convert...");
             cCopy.Text = L.T("Copia", "Copy");
             cPaste.Text = L.T("Incolla", "Paste");
+            cPrint.Text = L.T("Stampa...", "Print...");
             cFolder.Text = L.T("Mostra in Esplora file", "Show in File Explorer");
             cRotL.Text = L.T("Ruota a sinistra", "Rotate left");
             cRotR.Text = L.T("Ruota a destra", "Rotate right");
@@ -1049,7 +1060,7 @@ namespace CorbolImg
             bPrev.Enabled = bNext.Enabled = files.Count > 1;
             bZoomOut.Enabled = bFit.Enabled = b100.Enabled = bZoomIn.Enabled = pic != null;
             bRotL.Enabled = bRotR.Enabled = pic != null && !pic.Animated;
-            bDelete.Enabled = bSaveAs.Enabled = has;
+            bDelete.Enabled = bSaveAs.Enabled = bPrint.Enabled = has;
             bConvert.Enabled = true;
             cvThis.Enabled = has;
             cvFolder.Enabled = files.Count > 0;
@@ -1258,6 +1269,52 @@ namespace CorbolImg
                 ShowFlash(L.T("Immagine copiata negli appunti.", "Image copied to the clipboard."));
             }
             catch { }
+        }
+
+        // Stampa l'immagine mostrata (con le rotazioni non ancora salvate). Orientamento della pagina come l'immagine;
+        // dimensione reale (secondo i DPI del file) se ci sta, altrimenti ridotta fino a riempire la pagina; centrata.
+        void PrintCurrent()
+        {
+            string p = Current;
+            var pic = p != null ? cache.Get(p) : null;
+            if (pic == null) return;
+            StopSlideshow();
+            Bitmap img;
+            try { img = new Bitmap(pic.Image); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, L.T("Stampa non riuscita: ", "Printing failed: ") + ex.Message, "CorbolImg", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            float dpiX = pic.Image.HorizontalResolution, dpiY = pic.Image.VerticalResolution;
+            if (dpiX < 30 || dpiX > 2400) dpiX = 96;
+            if (dpiY < 30 || dpiY > 2400) dpiY = 96;
+            var doc = new System.Drawing.Printing.PrintDocument { DocumentName = Path.GetFileName(p) };
+            doc.DefaultPageSettings.Landscape = img.Width > img.Height;
+            doc.DefaultPageSettings.Margins = new System.Drawing.Printing.Margins(50, 50, 50, 50);   // mezzo pollice
+            doc.PrintPage += (s, e) =>
+            {
+                var m = e.MarginBounds;   // centesimi di pollice
+                float w = img.Width * 100f / dpiX, h = img.Height * 100f / dpiY;
+                float k = Math.Min(1f, Math.Min(m.Width / w, m.Height / h));
+                w *= k; h *= k;
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                e.Graphics.DrawImage(img, new RectangleF(m.Left + (m.Width - w) / 2f, m.Top + (m.Height - h) / 2f, w, h));
+                e.HasMorePages = false;
+            };
+            using (var dlg = new PrintDialog { Document = doc, UseEXDialog = true })
+            {
+                try
+                {
+                    if (dlg.ShowDialog(this) == DialogResult.OK) doc.Print();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, L.T("Stampa non riuscita: ", "Printing failed: ") + ex.Message, "CorbolImg", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                finally { doc.Dispose(); img.Dispose(); }
+            }
         }
 
         // Incolla dagli appunti: file copiati in Esplora file, o un'immagine copiata da un programma, che viene
@@ -1479,6 +1536,7 @@ namespace CorbolImg
                 case Keys.Control | Keys.O: OpenDialog(); return true;
                 case Keys.Control | Keys.S: case Keys.Control | Keys.Shift | Keys.S: SaveAs(); return true;
                 case Keys.Control | Keys.C: CopyCurrent(); return true;
+                case Keys.Control | Keys.P: PrintCurrent(); return true;
                 case Keys.Control | Keys.V: case Keys.Shift | Keys.Insert: Paste(); return true;
                 case Keys.Control | Keys.E: ConvertThis(); return true;
                 case Keys.G: OpenGrid(); return true;

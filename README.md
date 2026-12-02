@@ -36,6 +36,7 @@
 - **Pannello informazioni** (I): formato, dimensioni, peso, data dello scatto, fotocamera, esposizione (diaframma, tempo, ISO, focale) e posizione GPS con link alla mappa.
 - **GIF animate** riprodotte, **trasparenza** mostrata su sfondo a scacchi, **foto dritte** secondo l'orientamento EXIF del telefono.
 - **Copia** (Ctrl+C) l'immagine per incollarla in un altro programma o il file in Esplora file; **Sposta nel Cestino** (Canc).
+- **Stampa** (Ctrl+P): l'immagine mostrata, con le rotazioni non ancora salvate, centrata nella pagina orientata come l'immagine; alle dimensioni reali se ci sta, altrimenti ridotta per riempire la pagina. Si sceglie la stampante nella finestra di Windows (anche *Microsoft Print to PDF*).
 - **Incolla** (Ctrl+V) un'immagine dagli appunti: file copiati in Esplora file, oppure un'immagine copiata da un altro programma (cattura dello schermo, browser, Paint...), che viene aperta come PNG temporaneo: per tenerla usa **Salva come** (Ctrl+S), altrimenti viene cancellata dopo 7 giorni. Funziona anche nel convertitore, per aggiungerla all'elenco; i file convertiti da un'immagine incollata vanno in *Immagini* se non scegli un'altra cartella.
 - Le immagini vicine vengono preparate in anticipo, così il passaggio da una all'altra è immediato.
 
@@ -94,6 +95,7 @@ CorbolImg usa i codec di Windows: legge BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG XR 
 | F5 | presentazione | Ctrl+W | chiudi |
 | G | griglia IA | Ctrl+V | incolla dagli appunti |
 | Ctrl+N | crea con l'IA | Ctrl+M | modifica con l'IA |
+| Ctrl+P | stampa | | |
 
 ### Installazione
 1. Scarica `CorbolImg-Setup-X.Y.Z.exe` dalle [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
@@ -134,6 +136,7 @@ CorbolImg non raccoglie dati e lavora solo sul tuo PC: le immagini non vengono m
 - **Information panel** (I): format, dimensions, file size, date taken, camera, exposure (aperture, shutter, ISO, focal length) and GPS location with a map link.
 - **Animated GIFs** play, **transparency** is shown on a checkerboard, **phone photos are upright** according to their EXIF orientation.
 - **Copy** (Ctrl+C) the image to paste it into another program, or the file into File Explorer; **Move to Recycle Bin** (Del).
+- **Print** (Ctrl+P): the image shown, with unsaved rotations, centered on a page oriented like the image; at actual size if it fits, otherwise shrunk to fill the page. You choose the printer in the Windows dialog (also *Microsoft Print to PDF*).
 - **Paste** (Ctrl+V) an image from the clipboard: files copied in File Explorer, or an image copied from another program (screenshot, browser, Paint...), which opens as a temporary PNG: to keep it use **Save as** (Ctrl+S), otherwise it is deleted after 7 days. It also works in the converter, to add it to the list; files converted from a pasted image go to *Pictures* unless you choose another folder.
 - Nearby images are prepared in advance, so switching between them is instant.
 
@@ -190,6 +193,7 @@ CorbolImg uses the Windows codecs: it reads BMP, PNG, JPEG, GIF, TIFF, ICO, JPEG
 | F5 | slideshow | Ctrl+W | close |
 | G | AI grid | Ctrl+V | paste from the clipboard |
 | Ctrl+N | create with AI | Ctrl+M | edit with AI |
+| Ctrl+P | print | | |
 
 ### Installation
 1. Download `CorbolImg-Setup-X.Y.Z.exe` from [Releases](https://github.com/corbolma/CorbolImg/releases/latest).
