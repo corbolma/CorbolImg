@@ -1,6 +1,6 @@
 # Statistiche CorbolImg
 
-Aggiornato il 2026-12-07 (UTC) dalla GitHub Action *Statistiche download*.
+Aggiornato il 2026-12-08 (UTC) dalla GitHub Action *Statistiche download*.
 
 ## Download totali per file
 
@@ -15,6 +15,7 @@ Aggiornato il 2026-12-07 (UTC) dalla GitHub Action *Statistiche download*.
 | v1.4.0 | CorbolImg-Setup-1.4.0.exe | 3 |
 | v1.3.0 | AppImg-Setup-1.3.0.exe | 4 |
 | v1.2.0 | AppImg-Setup-1.2.0.exe | 5 |
+| v1.13.2 | CorbolImg-Setup-1.13.2.exe | 3 |
 | v1.13.1 | CorbolImg-Setup-1.13.1.exe | 2 |
 | v1.13.0 | CorbolImg-Setup-1.13.0.exe | 2 |
 | v1.12.2 | CorbolImg-Setup-1.12.2.exe | 2 |
@@ -25,12 +26,13 @@ Aggiornato il 2026-12-07 (UTC) dalla GitHub Action *Statistiche download*.
 | v1.10.0 | CorbolImg-Setup-1.10.0.exe | 3 |
 | v1.1.0 | AppImg-Setup-1.1.0.exe | 4 |
 | v1.0.0 | AppImg-Setup-1.0.0.exe | 4 |
-| | **Totale** | **60** |
+| | **Totale** | **63** |
 
 ## Nuovi download per giorno (ultimi 30 giorni)
 
 | Giorno | Nuovi | Totale |
 |---|---:|---:|
+| 2026-12-08 | 3 | 63 |
 | 2026-12-07 | 0 | 60 |
 | 2026-12-06 | 12 | 60 |
 | 2026-12-05 | 0 | 48 |
@@ -60,12 +62,12 @@ Aggiornato il 2026-12-07 (UTC) dalla GitHub Action *Statistiche download*.
 | 2026-11-10 | 0 | 4 |
 | 2026-11-09 | 0 | 4 |
 | 2026-11-08 | 2 | 4 |
-| 2026-11-07 | 2 | 2 |
 
 ## Visite e clone
 
 | Giorno | Visite | Visitatori unici | Clone | Clone unici |
 |---|---:|---:|---:|---:|
+| 2026-12-07 | 0 | 0 | 2 | 2 |
 | 2026-12-06 | 0 | 0 | 1 | 1 |
 | 2026-12-05 | 0 | 0 | 16 | 11 |
 | 2026-12-04 | 0 | 0 | 3 | 3 |
@@ -95,6 +97,5 @@ Aggiornato il 2026-12-07 (UTC) dalla GitHub Action *Statistiche download*.
 | 2026-11-10 | 0 | 0 | 1 | 1 |
 | 2026-11-09 | 0 | 0 | 3 | 3 |
 | 2026-11-08 | 0 | 0 | 6 | 6 |
-| 2026-11-07 | 0 | 0 | 32 | 18 |
 
 Dati completi: [downloads.csv](downloads.csv) · [traffic.csv](traffic.csv)
