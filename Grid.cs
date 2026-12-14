@@ -16,6 +16,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Corbol;
 
 namespace CorbolImg
 {
@@ -1276,15 +1277,15 @@ After entering a cell this way, also select the cell of the new board that best 
             cts = new CancellationTokenSource();
             var token = cts.Token;
             aiRunning = true;
-            SetStatus(L.F("{0} sta pensando...", "{0} is thinking...", ClaudeCodeProvider.DisplayNameOf(provider)));
-            ask.SetRunning(true, ClaudeCodeProvider.DisplayNameOf(provider));
-            var cc = provider as ClaudeCodeProvider;
+            SetStatus(L.F("{0} sta pensando...", "{0} is thinking...", AiCore.DisplayName(provider)));
+            ask.SetRunning(true, AiCore.DisplayName(provider));
+            var cc = AiCore.Unwrap(provider) as ClaudeCodeEngine;   // il motore vero, dentro l'anonimizzazione
             if (cc != null && cc.Web)   // ricerche su internet: una riga grigia nel registro dell'assistente
                 cc.ToolUse = use => { string note = AiWeb.Note(use); Ui(delegate { if (aiRunning) Log(note, CAction); }); };
             UpdateUi();
             ThreadPool.QueueUserWorkItem(delegate
             {
-                var res = provider.Run(req, token);
+                var res = provider.Run(req, null, token);
                 Ui(delegate { OnAnswer(msg, res); });
             });
         }

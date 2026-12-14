@@ -16,6 +16,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Corbol;
 
 namespace CorbolImg
 {
@@ -841,15 +842,15 @@ How to draw well:
             var token = cts.Token;
             aiRunning = true;
             turnSaved = false;
-            SetStatus(L.F("{0} sta disegnando...", "{0} is drawing...", ClaudeCodeProvider.DisplayNameOf(provider)));
-            ask.SetRunning(true, ClaudeCodeProvider.DisplayNameOf(provider));
-            var cc = provider as ClaudeCodeProvider;
+            SetStatus(L.F("{0} sta disegnando...", "{0} is drawing...", AiCore.DisplayName(provider)));
+            ask.SetRunning(true, AiCore.DisplayName(provider));
+            var cc = AiCore.Unwrap(provider) as ClaudeCodeEngine;   // il motore vero, dentro l'anonimizzazione
             if (cc != null && cc.Web)
                 cc.ToolUse = use => { string note = AiWeb.Note(use); Ui(delegate { if (aiRunning) Log(note, CAction); }); };
             UpdateUi();
             ThreadPool.QueueUserWorkItem(delegate
             {
-                var res = provider.Run(req, token);
+                var res = provider.Run(req, null, token);
                 Ui(delegate { OnAnswer(msg, res); });
             });
         }
