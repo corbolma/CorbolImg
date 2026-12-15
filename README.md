@@ -1,6 +1,6 @@
 # Statistiche CorbolImg
 
-Aggiornato il 2026-12-14 (UTC) dalla GitHub Action *Statistiche download*.
+Aggiornato il 2026-12-15 (UTC) dalla GitHub Action *Statistiche download*.
 
 ## Download totali per file
 
@@ -15,6 +15,7 @@ Aggiornato il 2026-12-14 (UTC) dalla GitHub Action *Statistiche download*.
 | v1.4.0 | CorbolImg-Setup-1.4.0.exe | 3 |
 | v1.3.0 | AppImg-Setup-1.3.0.exe | 4 |
 | v1.2.0 | AppImg-Setup-1.2.0.exe | 5 |
+| v1.15.0 | CorbolImg-Setup-1.15.0.exe | 3 |
 | v1.14.0 | CorbolImg-Setup-1.14.0.exe | 3 |
 | v1.13.2 | CorbolImg-Setup-1.13.2.exe | 4 |
 | v1.13.1 | CorbolImg-Setup-1.13.1.exe | 2 |
@@ -27,12 +28,13 @@ Aggiornato il 2026-12-14 (UTC) dalla GitHub Action *Statistiche download*.
 | v1.10.0 | CorbolImg-Setup-1.10.0.exe | 3 |
 | v1.1.0 | AppImg-Setup-1.1.0.exe | 4 |
 | v1.0.0 | AppImg-Setup-1.0.0.exe | 4 |
-| | **Totale** | **67** |
+| | **Totale** | **70** |
 
 ## Nuovi download per giorno (ultimi 30 giorni)
 
 | Giorno | Nuovi | Totale |
 |---|---:|---:|
+| 2026-12-15 | 3 | 70 |
 | 2026-12-14 | 3 | 67 |
 | 2026-12-13 | 0 | 64 |
 | 2026-12-12 | 0 | 64 |
@@ -62,7 +64,6 @@ Aggiornato il 2026-12-14 (UTC) dalla GitHub Action *Statistiche download*.
 | 2026-11-17 | 0 | 17 |
 | 2026-11-16 | 0 | 17 |
 | 2026-11-15 | 0 | 17 |
-| 2026-11-14 | 2 | 17 |
 
 ## Visite e clone
 
