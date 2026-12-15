@@ -456,7 +456,7 @@ How to draw well:
 
         void ShowAiSettings()
         {
-            using (var f = new AiSettingsForm()) f.ShowDialog(this);
+            AiSettingsForm.ShowFor(this);
             UpdateUi();
         }
 

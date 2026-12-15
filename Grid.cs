@@ -755,7 +755,7 @@ After entering a cell this way, also select the cell of the new board that best 
 
         void ShowAiSettings()
         {
-            using (var f = new AiSettingsForm()) f.ShowDialog(this);
+            AiSettingsForm.ShowFor(this);
             UpdateUi();
         }
 
