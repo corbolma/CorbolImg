@@ -1,6 +1,6 @@
 # Statistiche CorbolImg
 
-Aggiornato il 2026-12-18 (UTC) dalla GitHub Action *Statistiche download*.
+Aggiornato il 2026-12-19 (UTC) dalla GitHub Action *Statistiche download*.
 
 ## Download totali per file
 
@@ -35,6 +35,7 @@ Aggiornato il 2026-12-18 (UTC) dalla GitHub Action *Statistiche download*.
 
 | Giorno | Nuovi | Totale |
 |---|---:|---:|
+| 2026-12-19 | 0 | 73 |
 | 2026-12-18 | 0 | 73 |
 | 2026-12-17 | 0 | 73 |
 | 2026-12-16 | 3 | 73 |
@@ -64,12 +65,13 @@ Aggiornato il 2026-12-18 (UTC) dalla GitHub Action *Statistiche download*.
 | 2026-11-21 | 0 | 30 |
 | 2026-11-20 | 4 | 30 |
 | 2026-11-19 | 0 | 26 |
-| 2026-11-18 | 9 | 26 |
 
 ## Visite e clone
 
 | Giorno | Visite | Visitatori unici | Clone | Clone unici |
 |---|---:|---:|---:|---:|
+| 2026-12-18 | 0 | 0 | 1 | 1 |
+| 2026-12-17 | 0 | 0 | 5 | 4 |
 | 2026-12-16 | 0 | 0 | 30 | 15 |
 | 2026-12-15 | 0 | 0 | 22 | 6 |
 | 2026-12-14 | 0 | 0 | 31 | 13 |
@@ -98,7 +100,5 @@ Aggiornato il 2026-12-18 (UTC) dalla GitHub Action *Statistiche download*.
 | 2026-11-21 | 0 | 0 | 15 | 9 |
 | 2026-11-20 | 0 | 0 | 6 | 5 |
 | 2026-11-19 | 0 | 0 | 33 | 17 |
-| 2026-11-18 | 0 | 0 | 11 | 7 |
-| 2026-11-17 | 0 | 0 | 1 | 1 |
 
 Dati completi: [downloads.csv](downloads.csv) · [traffic.csv](traffic.csv)
